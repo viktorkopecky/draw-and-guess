@@ -1,7 +1,8 @@
 'use strict';
 
-const { MIN_PLAYERS } = require('./config');
+const { MAX_GUESS_LENGTH } = require('./config');
 const { normalizeName, normalizeCode } = require('./validation');
+const game = require('./game');
 const {
   createRoom,
   getRoomBySocket,
@@ -9,13 +10,31 @@ const {
   setPlayerReady,
   startGame,
   returnToLobby,
-  endGame,
   removePlayer,
   deleteRoomIfEmpty,
   buildPublicState,
 } = require('./roomManager');
 
 function registerSocketHandlers(io) {
+  game.events.on('update', ({ room }) => {
+    io.to(room.code).emit('room:state', buildPublicState(room));
+  });
+  game.events.on('word', ({ room, playerId, word, round }) => {
+    io.to(playerId).emit('word:assign', { word, round });
+  });
+  game.events.on('message', ({ room, payload }) => {
+    io.to(room.code).emit('game:message', payload);
+  });
+  game.events.on('roundEnd', ({ room, payload }) => {
+    io.to(room.code).emit('game:roundEnd', payload);
+  });
+  game.events.on('over', ({ room, payload }) => {
+    io.to(room.code).emit('game:over', payload);
+  });
+  game.events.on('aborted', ({ room, payload }) => {
+    io.to(room.code).emit('game:aborted', payload);
+  });
+
   io.on('connection', (socket) => {
     console.log(`Socket připojen: ${socket.id}`);
 
@@ -37,15 +56,11 @@ function registerSocketHandlers(io) {
       const result = removePlayer(socket.id);
       if (!result) return;
 
-      const { room, wasPlaying } = result;
+      const { room, player } = result;
       socket.leave(room.code);
       if (deleteRoomIfEmpty(room)) return;
 
-      if (wasPlaying && room.players.size < MIN_PLAYERS) {
-        const reason = 'V místnosti zbyl méně než 2 hráči.';
-        endGame(room, reason);
-        io.to(room.code).emit('game:aborted', { reason });
-      }
+      game.handlePlayerLeft(room, player.id, player.name);
       broadcast(room);
     }
 
@@ -82,7 +97,16 @@ function registerSocketHandlers(io) {
       if (!room) return fail('Nejprve se připoj k místnosti.');
       const result = startGame(room, socket.id);
       if (result.error) return fail(result.error);
-      broadcast(room);
+    });
+
+    socket.on('game:guess', ({ text } = {}) => {
+      if (typeof text !== 'string') return fail('Tip musí být text.');
+      const guess = text.trim();
+      if (!guess) return fail('Zadej tip.');
+      if (guess.length > MAX_GUESS_LENGTH) return fail(`Tip může mít nejvýše ${MAX_GUESS_LENGTH} znaků.`);
+      const room = getRoomBySocket(socket.id);
+      if (!room) return fail('Nejprve se připoj k místnosti.');
+      game.handleGuess(room, socket.id, guess);
     });
 
     socket.on('game:lobby', () => {
@@ -90,7 +114,6 @@ function registerSocketHandlers(io) {
       if (!room) return fail('Nejprve se připoj k místnosti.');
       const result = returnToLobby(room, socket.id);
       if (result.error) return fail(result.error);
-      broadcast(room);
     });
 
     socket.on('room:leave', () => {

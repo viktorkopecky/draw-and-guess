@@ -2,6 +2,7 @@
 
 const { randomInt } = require('node:crypto');
 const { MIN_PLAYERS, MAX_PLAYERS, ROOM_CODE_LENGTH } = require('./config');
+const game = require('./game');
 
 // Bez znaků, které se snadno pletou (0/O, 1/I).
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -19,11 +20,7 @@ function generateCode() {
 }
 
 function makePlayer(socketId, name) {
-  return { id: socketId, name, ready: false, joinedAt: Date.now() };
-}
-
-function resetReadiness(room) {
-  for (const player of room.players.values()) player.ready = false;
+  return { id: socketId, name, ready: false, joinedAt: Date.now(), score: 0 };
 }
 
 function createRoom(name, socketId) {
@@ -34,6 +31,7 @@ function createRoom(name, socketId) {
     endReason: null,
     players: new Map([[socketId, makePlayer(socketId, name)]]),
     createdAt: Date.now(),
+    game: null,
   };
   rooms.set(room.code, room);
   return room;
@@ -88,25 +86,17 @@ function startGame(room, socketId) {
   if (readyCount(room) < MIN_PLAYERS) {
     return { error: `Hru lze spustit až při ${MIN_PLAYERS} připravených hráčích.` };
   }
-  room.phase = 'playing';
-  room.endReason = null;
-  resetReadiness(room);
-  return { room };
+  return game.beginGame(room);
 }
 
 function returnToLobby(room, socketId) {
   if (room.hostId !== socketId) return { error: 'Do čekárny může vrátit pouze zakladatel místnosti.' };
   if (room.phase === 'waiting') return { error: 'Hra už je v čekárně.' };
-  room.phase = 'waiting';
-  room.endReason = null;
-  resetReadiness(room);
-  return { room };
+  return game.resetToLobby(room);
 }
 
 function endGame(room, reason) {
-  room.phase = 'ended';
-  room.endReason = reason;
-  resetReadiness(room);
+  return game.endGame(room, reason);
 }
 
 function removePlayer(socketId) {
@@ -126,6 +116,7 @@ function removePlayer(socketId) {
 
 function deleteRoomIfEmpty(room) {
   if (room.players.size > 0) return false;
+  game.cleanup(room);
   rooms.delete(room.code);
   return true;
 }
@@ -135,6 +126,7 @@ function buildPublicState(room) {
     id: player.id,
     name: player.name,
     ready: player.ready,
+    score: player.score || 0,
   }));
   const ready = players.filter((player) => player.ready).length;
 
@@ -149,6 +141,7 @@ function buildPublicState(room) {
     minPlayers: MIN_PLAYERS,
     maxPlayers: MAX_PLAYERS,
     canStart: room.phase === 'waiting' && ready >= MIN_PLAYERS,
+    game: game.buildView(room),
   };
 }
 

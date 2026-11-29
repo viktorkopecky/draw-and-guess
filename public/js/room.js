@@ -13,9 +13,19 @@ export function setupRoom(socket) {
   const startBtn = document.getElementById('start-button');
   const lobbyBtn = document.getElementById('lobby-button');
   const leaveBtn = document.getElementById('leave-room');
+  const gamePanel = document.getElementById('game-panel');
+  const roundInfoEl = document.getElementById('round-info');
+  const timeLeftEl = document.getElementById('time-left');
+  const wordDisplay = document.getElementById('word-display');
+  const wordHintEl = document.getElementById('word-hint');
+  const guessForm = document.getElementById('guess-form');
+  const guessInput = document.getElementById('guess-input');
+  const feedEl = document.getElementById('game-feed');
+  const rankingEl = document.getElementById('ranking-list');
 
   let state = null;
   let myId = null;
+  let lastPhase = null;
 
   function showScreen(inRoom) {
     lobbyScreen.classList.toggle('hidden', inRoom);
@@ -25,8 +35,18 @@ export function setupRoom(socket) {
   function resetToLobby() {
     state = null;
     myId = null;
+    lastPhase = null;
     errorEl.textContent = '';
     messageEl.textContent = '';
+    wordDisplay.textContent = '';
+    wordDisplay.classList.add('hidden');
+    wordHintEl.textContent = '';
+    wordHintEl.classList.add('hidden');
+    guessForm.classList.add('hidden');
+    guessInput.value = '';
+    feedEl.replaceChildren();
+    rankingEl.replaceChildren();
+    gamePanel.classList.add('hidden');
     showScreen(false);
   }
 
@@ -56,6 +76,68 @@ export function setupRoom(socket) {
     return item;
   }
 
+  function appendFeed(text) {
+    const item = document.createElement('li');
+    item.textContent = text;
+    feedEl.append(item);
+    while (feedEl.children.length > 30) feedEl.firstElementChild.remove();
+  }
+
+  function renderRanking(ranking) {
+    if (!Array.isArray(ranking)) return;
+    rankingEl.replaceChildren(
+      ...ranking.map((player, index) => {
+        const item = document.createElement('li');
+        item.textContent = `${index + 1}. ${player.name} — ${player.score} b`;
+        return item;
+      }),
+    );
+    rankingEl.classList.remove('hidden');
+  }
+
+  function renderGame(me) {
+    const game = state.game;
+    const inGame = state.phase === 'playing' || state.phase === 'ended';
+    gamePanel.classList.toggle('hidden', !inGame);
+    if (!inGame || !game) {
+      wordDisplay.classList.add('hidden');
+      wordHintEl.classList.add('hidden');
+      rankingEl.classList.add('hidden');
+      lastPhase = state.phase;
+      return;
+    }
+
+    if (lastPhase !== 'playing' && state.phase === 'playing') {
+      feedEl.replaceChildren();
+      rankingEl.classList.add('hidden');
+      wordDisplay.textContent = '';
+    }
+    lastPhase = state.phase;
+
+    roundInfoEl.textContent = `Kolo ${game.round}/${game.totalRounds}`;
+    const isDrawer = game.drawerId === myId;
+
+    if (game.phase === 'drawing') {
+      timeLeftEl.textContent = `Zbývá ${game.timeLeft} s`;
+      if (isDrawer) {
+        wordHintEl.classList.add('hidden');
+      } else {
+        wordDisplay.classList.add('hidden');
+        wordDisplay.textContent = '';
+        wordHintEl.classList.remove('hidden');
+        wordHintEl.textContent = game.hint;
+      }
+      guessForm.classList.toggle('hidden', !me || isDrawer);
+    } else {
+      timeLeftEl.textContent = game.lastWord ? `Slovo: ${game.lastWord}` : '';
+      wordDisplay.classList.add('hidden');
+      wordHintEl.classList.add('hidden');
+      guessForm.classList.add('hidden');
+    }
+
+    renderRanking(game.ranking);
+  }
+
   function render() {
     if (!state) return;
 
@@ -81,7 +163,7 @@ export function setupRoom(socket) {
     } else if (state.phase === 'playing') {
       statusEl.textContent = 'Hra probíhá';
       statusEl.dataset.state = 'online';
-      messageEl.textContent = 'Základ místnosti je připraven; herní logika přibude v další etapě.';
+      messageEl.textContent = 'Kreslení přibude v další etapě.';
     } else {
       statusEl.textContent = 'Hra ukončena';
       statusEl.dataset.state = 'offline';
@@ -89,6 +171,8 @@ export function setupRoom(socket) {
         ? `Hra byla ukončena: ${state.endReason}`
         : 'Hra byla ukončena.';
     }
+
+    renderGame(me);
   }
 
   readyBtn.addEventListener('click', () => {
@@ -113,6 +197,15 @@ export function setupRoom(socket) {
     resetToLobby();
   });
 
+  guessForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const text = guessInput.value.trim();
+    if (!text) return;
+    errorEl.textContent = '';
+    socket.emit('game:guess', { text });
+    guessInput.value = '';
+  });
+
   socket.on('room:joined', ({ playerId } = {}) => {
     myId = playerId;
     errorEl.textContent = '';
@@ -122,6 +215,31 @@ export function setupRoom(socket) {
   socket.on('room:state', (nextState) => {
     state = nextState;
     render();
+  });
+
+  socket.on('word:assign', ({ word } = {}) => {
+    if (!word || roomScreen.classList.contains('hidden')) return;
+    wordDisplay.textContent = `Slovo: ${word}`;
+    wordDisplay.classList.remove('hidden');
+    wordHintEl.classList.add('hidden');
+  });
+
+  socket.on('game:message', ({ name, text, type } = {}) => {
+    if (roomScreen.classList.contains('hidden')) return;
+    appendFeed(type === 'info' || type === 'reveal' ? text : `${name}: ${text}`);
+  });
+
+  socket.on('game:roundEnd', ({ word, reason } = {}) => {
+    if (roomScreen.classList.contains('hidden')) return;
+    appendFeed(`Kolo skončilo (${reason}). Slovo: ${word}`);
+    wordHintEl.textContent = word || '';
+    wordHintEl.classList.remove('hidden');
+  });
+
+  socket.on('game:over', ({ ranking } = {}) => {
+    if (roomScreen.classList.contains('hidden')) return;
+    appendFeed('Konec hry.');
+    renderRanking(ranking);
   });
 
   socket.on('room:error', ({ message } = {}) => {
