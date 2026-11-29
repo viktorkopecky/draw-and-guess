@@ -1,0 +1,13 @@
+services:
+  sketchduel:
+    build: .
+    image: sketchduel:latest
+    container_name: sketchduel
+    # 0.0.0.0:3000 zpřístupní hru i z jiného počítače v síti.
+    ports:
+      - "0.0.0.0:3000:3000"
+    environment:
+      NODE_ENV: production
+    # docker-init předává signály Node procesu a uklízí zombie procesy.
+    init: true
+    restart: unless-stopped

@@ -5,12 +5,13 @@
 - ✅ Místnosti v paměti, 6 znaků, 2–6 hráčů, čekárna, připravenost.
 - ✅ Server řídí kolo, slovo jen kreslíř, body, konec kola/hry, čisté časovače.
 - ✅ `draw:*`: dávky bodů, normalizované souřadnice, guma, clear, sync; server ověřuje práva i data.
-- ✅ Canvas: myš/dotek, paleta, tloušťka, guma, vymazání, DPI, responzivita.
-- ✅ Dark UI: lobby, čekárna, hra (timer, slovo/maska, chat, hráči, skóre) a výsledky s vítězem.
-- ✅ Kreslící hráč zvýrazněn, uhádnutí označeni; výsledky umožňují novou hru.
-- ✅ Animace, přechody a textContent pro uživatelské texty; bez nových knihoven.
-- ✅ Testy: `npm test` 15/15 vč. 3 hráčů a kontroly všech obrazovek; health 200.
+- ✅ Canvas a tmavé responzivní UI: lobby, čekárna, hra, výsledky; bez knihoven.
+- ✅ Testy: `npm test` 15/15 vč. 3 hráčů, kreslení a kontroly obrazovek.
+- ✅ Docker: `Dockerfile` (node:22-alpine, USER node, exec CMD, healthcheck), `compose.yaml`, `.dockerignore`.
+- ✅ README.md: Docker i lokální běh, pravidla hry, health endpointy.
+- ✅ Ověřeno: `npm ci --omit=dev`, YAML, health, Socket.IO přes LAN IP, SIGTERM, `npm test` 15/15.
+- ⚠️ Docker CLI zde není nainstalován – `docker compose up --build` nešlo v tomto prostředí spustit.
 - ✅ Server po ověření zastaven.
-- ⏳ Zbývá: Docker/Kubernetes (ClusterIP + Ingress).
+- ⏳ Zbývá: Kubernetes (ClusterIP + Ingress).
 
 Poslední aktualizace: 2026-11-29
