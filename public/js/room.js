@@ -1,5 +1,7 @@
 'use strict';
 
+import { setupCanvas } from './canvas.js';
+
 export function setupRoom(socket) {
   const lobbyScreen = document.getElementById('lobby-screen');
   const roomScreen = document.getElementById('room-screen');
@@ -22,6 +24,7 @@ export function setupRoom(socket) {
   const guessInput = document.getElementById('guess-input');
   const feedEl = document.getElementById('game-feed');
   const rankingEl = document.getElementById('ranking-list');
+  const canvas = setupCanvas(socket);
 
   let state = null;
   let myId = null;
@@ -47,6 +50,7 @@ export function setupRoom(socket) {
     feedEl.replaceChildren();
     rankingEl.replaceChildren();
     gamePanel.classList.add('hidden');
+    canvas.reset();
     showScreen(false);
   }
 
@@ -103,6 +107,7 @@ export function setupRoom(socket) {
       wordDisplay.classList.add('hidden');
       wordHintEl.classList.add('hidden');
       rankingEl.classList.add('hidden');
+      canvas.update({ active: false, canDraw: false, round: 0, drawerName: '' });
       lastPhase = state.phase;
       return;
     }
@@ -116,6 +121,14 @@ export function setupRoom(socket) {
 
     roundInfoEl.textContent = `Kolo ${game.round}/${game.totalRounds}`;
     const isDrawer = game.drawerId === myId;
+    const drawer = state.players.find((player) => player.id === game.drawerId);
+    const activeDrawing = state.phase === 'playing' && game.phase === 'drawing';
+    canvas.update({
+      active: activeDrawing,
+      canDraw: activeDrawing && isDrawer,
+      round: game.round,
+      drawerName: drawer ? drawer.name : '',
+    });
 
     if (game.phase === 'drawing') {
       timeLeftEl.textContent = `Zbývá ${game.timeLeft} s`;
@@ -163,7 +176,7 @@ export function setupRoom(socket) {
     } else if (state.phase === 'playing') {
       statusEl.textContent = 'Hra probíhá';
       statusEl.dataset.state = 'online';
-      messageEl.textContent = 'Kreslení přibude v další etapě.';
+      messageEl.textContent = 'Kreslící hráč kreslí, ostatní hádají.';
     } else {
       statusEl.textContent = 'Hra ukončena';
       statusEl.dataset.state = 'offline';
@@ -240,6 +253,15 @@ export function setupRoom(socket) {
     if (roomScreen.classList.contains('hidden')) return;
     appendFeed('Konec hry.');
     renderRanking(ranking);
+  });
+
+  socket.on('draw:stroke', (batch) => canvas.applyBatch(batch));
+  socket.on('draw:clear', () => canvas.clear());
+  socket.on('draw:sync', ({ batches } = {}) => {
+    if (Array.isArray(batches)) canvas.replay(batches);
+  });
+  socket.on('draw:reject', ({ message } = {}) => {
+    canvas.setStatus(message || 'Kreslení bylo odmítnuto serverem.');
   });
 
   socket.on('room:error', ({ message } = {}) => {

@@ -3,6 +3,7 @@
 const { MAX_GUESS_LENGTH } = require('./config');
 const { normalizeName, normalizeCode } = require('./validation');
 const game = require('./game');
+const drawing = require('./drawing');
 const {
   createRoom,
   getRoomBySocket,
@@ -15,20 +16,29 @@ const {
   buildPublicState,
 } = require('./roomManager');
 
+const lastReject = new Map();
+
 function registerSocketHandlers(io) {
   game.events.on('update', ({ room }) => {
     io.to(room.code).emit('room:state', buildPublicState(room));
   });
   game.events.on('word', ({ room, playerId, word, round }) => {
+    drawing.startRound(room, round);
+    io.to(room.code).emit('draw:clear', { round });
     io.to(playerId).emit('word:assign', { word, round });
   });
   game.events.on('message', ({ room, payload }) => {
     io.to(room.code).emit('game:message', payload);
   });
   game.events.on('roundEnd', ({ room, payload }) => {
+    drawing.stopRound(room, payload.round);
+    io.to(room.code).emit('draw:clear', { round: payload.round });
     io.to(room.code).emit('game:roundEnd', payload);
   });
   game.events.on('over', ({ room, payload }) => {
+    const round = room.game ? room.game.roundIndex + 1 : 0;
+    drawing.stopRound(room, round);
+    io.to(room.code).emit('draw:clear', { round });
     io.to(room.code).emit('game:over', payload);
   });
   game.events.on('aborted', ({ room, payload }) => {
@@ -42,6 +52,13 @@ function registerSocketHandlers(io) {
       socket.emit('room:error', { message });
     }
 
+    function rejectDraw(message) {
+      const now = Date.now();
+      if (now - (lastReject.get(socket.id) || 0) < 500) return;
+      lastReject.set(socket.id, now);
+      socket.emit('draw:reject', { message });
+    }
+
     function broadcast(room) {
       io.to(room.code).emit('room:state', buildPublicState(room));
     }
@@ -50,6 +67,8 @@ function registerSocketHandlers(io) {
       socket.join(room.code);
       socket.emit('room:joined', { code: room.code, playerId: socket.id });
       broadcast(room);
+      const sync = drawing.buildSync(room);
+      if (sync) socket.emit('draw:sync', sync);
     }
 
     function leaveRoom() {
@@ -58,7 +77,10 @@ function registerSocketHandlers(io) {
 
       const { room, player } = result;
       socket.leave(room.code);
-      if (deleteRoomIfEmpty(room)) return;
+      if (deleteRoomIfEmpty(room)) {
+        drawing.cleanupRoom(room);
+        return;
+      }
 
       game.handlePlayerLeft(room, player.id, player.name);
       broadcast(room);
@@ -112,8 +134,25 @@ function registerSocketHandlers(io) {
     socket.on('game:lobby', () => {
       const room = getRoomBySocket(socket.id);
       if (!room) return fail('Nejprve se připoj k místnosti.');
+      const round = room.game ? room.game.roundIndex + 1 : 0;
       const result = returnToLobby(room, socket.id);
       if (result.error) return fail(result.error);
+      drawing.stopRound(room, round);
+      io.to(room.code).emit('draw:clear', { round });
+    });
+
+    socket.on('draw:stroke', (payload) => {
+      const room = getRoomBySocket(socket.id);
+      const result = drawing.handleStroke(room, socket.id, payload);
+      if (result.error) return rejectDraw(result.error);
+      socket.to(room.code).emit('draw:stroke', result.value);
+    });
+
+    socket.on('draw:clear', (payload) => {
+      const room = getRoomBySocket(socket.id);
+      const result = drawing.handleClear(room, socket.id, payload);
+      if (result.error) return rejectDraw(result.error);
+      io.to(room.code).emit('draw:clear', result.value);
     });
 
     socket.on('room:leave', () => {
@@ -124,6 +163,8 @@ function registerSocketHandlers(io) {
     socket.on('disconnect', () => {
       console.log(`Socket odpojen: ${socket.id}`);
       leaveRoom();
+      drawing.forgetSocket(socket.id);
+      lastReject.delete(socket.id);
     });
   });
 }

@@ -54,6 +54,18 @@
           <p id="time-left" class="note"></p>
           <p id="word-display" class="hidden"></p>
           <p id="word-hint" class="note hidden"></p>
+
+          <div id="drawing-area" class="drawing-area hidden">
+            <div id="drawing-toolbar" class="drawing-toolbar">
+              <label class="tool-field">Barva <input id="draw-color" type="color" value="#1f2937" /></label>
+              <label class="tool-field">Tloušťka <input id="draw-width" type="range" min="4" max="50" value="12" /></label>
+              <button id="draw-eraser" class="button tool-button" type="button" aria-pressed="false">Guma</button>
+              <button id="draw-clear" class="button tool-button" type="button">Vymazat</button>
+            </div>
+            <canvas id="draw-canvas" aria-label="Kreslicí plocha"></canvas>
+            <p id="draw-status" class="note"></p>
+          </div>
+
           <form id="guess-form" class="join-form hidden">
             <input id="guess-input" type="text" maxlength="100" placeholder="Tvůj tip" autocomplete="off" />
             <button class="button" type="submit">Tipnout</button>

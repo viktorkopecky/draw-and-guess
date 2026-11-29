@@ -1,19 +1,15 @@
 # Stav projektu SketchDuel
 
-- ✅ Základ: Node.js, Express, Socket.IO, moduly v `src/` a `public/js/`.
-- ✅ Server na `0.0.0.0:3000`; health endpointy `/health/live` a `/health/ready` = 200.
-- ✅ Místnosti v paměti, kód 6 znaků, 2–6 hráčů, čekárna a připravenost.
-- ✅ Herní logika v `src/game.js` oddělená od Socket.IO handlerů.
-- ✅ Slovník `src/words.js`: 120 unikátních českých slov.
-- ✅ Kolo 60 s řídí server; pořadí kreslířů = pořadí v místnosti, 1 kolo na hráče.
-- ✅ Slovo jen pro kreslíře (`word:assign`); ostatní vidí masku, ne tajné slovo.
-- ✅ Body: hádající +2, kreslíř +1 za uhádnutí; opakované bodování odmítnuto.
-- ✅ Konec kola po uhádnutí všemi nebo po čase, odhalení slova a výsledné pořadí.
-- ✅ Přeskočení kola při odpojení kreslíře; ukončení hry při méně než 2 hráčích.
-- ✅ Časovače se čistí při konci hry, návratu do čekárny i smazání místnosti.
-- ✅ Klient zobrazuje kolo, čas, tipy, slovo kreslíře a žebříček.
-- ✅ Testy: `npm test` 8/8, integrační test 3 hráčů, regrese multiplayeru; server zastaven.
-- ℹ️ Pravidlo aktualizováno: každý hráč kreslí jednou; ClusterIP + Ingress.
-- ⏳ Etapa 4: kreslení přes Canvas a Docker/Kubernetes.
+- ✅ Node.js, Express, Socket.IO, moduly v `src/` a `public/js/`; bez DB a frameworků.
+- ✅ Server `0.0.0.0:3000`; `/health/live` a `/health/ready` = 200; Socket.IO klient dostupný.
+- ✅ Místnosti v paměti, 6 znaků, 2–6 hráčů, čekárna, připravenost, žebříček.
+- ✅ Server řídí kolo (60 s), slovo jen kreslíř, body +2/+1, konec kola a hry, čisté časovače.
+- ✅ `draw:*` protokol: dávky bodů, normalizované souřadnice/tloušťka, guma, clear, sync.
+- ✅ Server ověřuje kreslíře, aktivní kolo, barvu, body, tloušťku, velikost i frekvenci.
+- ✅ Canvas: myš + dotyk, barva, tloušťka, guma, vymazání, DPI a responzivní velikost.
+- ✅ Vymazání i nové kolo rozesílá server všem; historie tahů pro pozdějšího hráče.
+- ✅ Testy: `npm test` 14/14 (3–4 hráči, odmítnutí cizího tahu, clear, validace).
+- ✅ Health po poslední etapě 200; server po ověření zastaven.
+- ⏳ Zbývá: Docker/Kubernetes (ClusterIP + Ingress).
 
 Poslední aktualizace: 2026-11-29
