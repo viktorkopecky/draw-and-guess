@@ -1,0 +1,19 @@
+'use strict';
+
+import { setupLobby } from './lobby.js';
+import { setupRoom } from './room.js';
+
+const statusEl = document.getElementById('connection-status');
+const socket = window.io();
+
+function setStatus(text, state) {
+  statusEl.textContent = text;
+  statusEl.dataset.state = state;
+}
+
+socket.on('connect', () => setStatus('Připojeno k serveru', 'online'));
+socket.on('disconnect', () => setStatus('Odpojeno od serveru', 'offline'));
+socket.on('connect_error', () => setStatus('Chyba připojení', 'error'));
+
+setupLobby(socket);
+setupRoom(socket);

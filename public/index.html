@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="cs">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SketchDuel</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main id="lobby-screen" class="screen">
+      <section class="card">
+        <h1>SketchDuel</h1>
+        <p class="subtitle">Kresli, hádej, sbírej body.</p>
+        <p id="connection-status" class="status" data-state="connecting">Připojování…</p>
+
+        <label class="field">
+          <span>Přezdívka</span>
+          <input id="nickname" type="text" maxlength="16" autocomplete="nickname" placeholder="Např. PIXL" />
+        </label>
+
+        <div class="lobby-actions">
+          <button id="create-room" class="button primary-button" type="button">Vytvořit místnost</button>
+          <form id="join-form" class="join-form">
+            <input id="room-code" type="text" maxlength="6" placeholder="Kód místnosti" autocomplete="off" spellcheck="false" />
+            <button class="button" type="submit">Připojit</button>
+          </form>
+        </div>
+
+        <p id="lobby-error" class="error" role="alert"></p>
+      </section>
+    </main>
+
+    <main id="room-screen" class="screen hidden">
+      <section class="card room-card">
+        <div class="room-header">
+          <h2>Místnost <span id="room-code-display">------</span></h2>
+          <button id="leave-room" class="button text-button" type="button">Opustit</button>
+        </div>
+        <p id="room-status" class="status" data-state="connecting">Čekárna</p>
+
+        <h3>Hráči <span id="player-count" class="muted"></span></h3>
+        <ul id="player-list" class="player-list"></ul>
+
+        <p id="room-message" class="note"></p>
+
+        <div class="room-actions">
+          <button id="ready-button" class="button primary-button" type="button">Připraven/a</button>
+          <button id="start-button" class="button hidden" type="button">Spustit hru</button>
+          <button id="lobby-button" class="button hidden" type="button">Zpět do čekárny</button>
+        </div>
+
+        <p id="room-error" class="error" role="alert"></p>
+      </section>
+    </main>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script type="module" src="/js/main.js"></script>
+  </body>
+</html>

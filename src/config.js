@@ -1,0 +1,16 @@
+'use strict';
+
+module.exports = {
+  HOST: '0.0.0.0',
+  PORT: 3000,
+
+  MIN_PLAYERS: 2,
+  MAX_PLAYERS: 6,
+  ROOM_CODE_LENGTH: 6,
+  MAX_NAME_LENGTH: 16,
+
+  ROUND_SECONDS: 60,
+  REVEAL_SECONDS: 5,
+  ROUNDS_PER_PLAYER: 2,
+  MAX_GUESS_LENGTH: 100,
+};

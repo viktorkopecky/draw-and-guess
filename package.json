@@ -1,0 +1,16 @@
+{
+  "name": "sketchduel",
+  "version": "1.0.0",
+  "description": "Multiplayerová hra Draw & Guess postavená na Node.js a Socket.IO",
+  "main": "server.js",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "license": "ISC",
+  "dependencies": {
+    "express": "^5.3.0",
+    "socket.io": "^4.8.4"
+  }
+}
