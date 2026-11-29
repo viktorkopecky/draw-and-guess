@@ -24,27 +24,6 @@ nedělá žádné zápisy na disk a nemá žádné externí závislosti (žádn�
 Signály `SIGTERM`/`SIGINT` jsou předávány přímo Node procesu. Healthcheck dotazuje
 `/health/ready` pomocí vestavěného `fetch`.
 
-## Spuštění bez Dockeru
-
-Vyžadován Node.js 22 nebo novější.
-
-```bash
-npm ci
-npm start
-```
-
-Vývoj s automatickým restartem:
-
-```bash
-npm run dev
-```
-
-Testy:
-
-```bash
-npm test
-```
-
 ## Jak hrát
 
 1. Zadejte přezdívku a vytvořte místnost, nebo se připojte šestimístným kódem.
