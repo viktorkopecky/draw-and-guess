@@ -60,6 +60,7 @@ test('bodování: 2 body hádajícímu, 1 kreslíři, bez duplicit', (t) => {
   game.handleGuess(room, 'p1', ` ${word.toUpperCase()} `);
   assert.equal(room.players.get('p1').score, 2);
   assert.equal(room.players.get('p0').score, 1);
+  assert.deepEqual(game.buildView(room).guessedIds, ['p1']);
 
   game.handleGuess(room, 'p1', word);
   assert.equal(room.players.get('p1').score, 2);

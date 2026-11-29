@@ -10,7 +10,9 @@ export function setupCanvas(socket) {
   const toolbarEl = document.getElementById('drawing-toolbar');
   const canvas = document.getElementById('draw-canvas');
   const colorEl = document.getElementById('draw-color');
+  const swatchesEl = document.getElementById('color-swatches');
   const widthEl = document.getElementById('draw-width');
+  const widthValueEl = document.getElementById('width-value');
   const eraserBtn = document.getElementById('draw-eraser');
   const clearBtn = document.getElementById('draw-clear');
   const statusEl = document.getElementById('draw-status');
@@ -136,6 +138,44 @@ export function setupCanvas(socket) {
     eraserBtn.classList.toggle('active-tool', eraseActive);
   }
 
+  const SWATCHES = [
+    ['#1f2937', 'Tmavá'],
+    ['#ef4444', 'Červená'],
+    ['#f97316', 'Oranžová'],
+    ['#facc15', 'Žlutá'],
+    ['#22c55e', 'Zelená'],
+    ['#22d3ee', 'Azurová'],
+    ['#3b82f6', 'Modrá'],
+    ['#a855f7', 'Fialová'],
+  ];
+
+  function activateSwatch(active) {
+    for (const button of swatchesEl.children) {
+      const selected = button === active;
+      button.classList.toggle('is-active', selected);
+      button.setAttribute('aria-pressed', String(selected));
+    }
+  }
+
+  for (const [color, label] of SWATCHES) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'swatch';
+    button.style.setProperty('--swatch', color);
+    button.setAttribute('aria-label', label);
+    button.setAttribute('aria-pressed', 'false');
+    button.addEventListener('click', () => {
+      colorEl.value = color;
+      eraseActive = false;
+      updateEraserButton();
+      activateSwatch(button);
+      setStatus(state.canDraw ? 'Kreslíš. Tahy se odesílají ostatním.' : '');
+    });
+    swatchesEl.append(button);
+  }
+  activateSwatch(swatchesEl.firstElementChild);
+  widthValueEl.textContent = widthEl.value;
+
   function pointFromEvent(event) {
     const rect = canvas.getBoundingClientRect();
     const clamp = (value) => Math.min(1, Math.max(0, Math.round(value * 10000) / 10000));
@@ -196,9 +236,14 @@ export function setupCanvas(socket) {
   });
 
   colorEl.addEventListener('input', () => {
+    activateSwatch(null);
     if (!eraseActive) return;
     eraseActive = false;
     updateEraserButton();
+  });
+
+  widthEl.addEventListener('input', () => {
+    widthValueEl.textContent = widthEl.value;
   });
 
   clearBtn.addEventListener('click', () => {

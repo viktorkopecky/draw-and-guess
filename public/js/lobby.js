@@ -12,6 +12,10 @@ export function setupLobby(socket) {
     errorEl.textContent = message;
   }
 
+  codeEl.addEventListener('input', () => {
+    codeEl.value = codeEl.value.toUpperCase();
+  });
+
   function readNickname() {
     const name = nicknameEl.value.trim();
     if (!name) {

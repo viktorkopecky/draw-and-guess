@@ -4,10 +4,11 @@ import { setupLobby } from './lobby.js';
 import { setupRoom } from './room.js';
 
 const statusEl = document.getElementById('connection-status');
+const statusTextEl = document.getElementById('connection-text');
 const socket = window.io();
 
 function setStatus(text, state) {
-  statusEl.textContent = text;
+  statusTextEl.textContent = text;
   statusEl.dataset.state = state;
 }
 

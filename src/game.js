@@ -268,6 +268,7 @@ function buildView(room) {
     lastWord: gameState.lastWord,
     lastReason: gameState.lastReason,
     guessedCount: gameState.guessed.size,
+    guessedIds: Array.from(gameState.guessed),
     ranking: computeRanking(room),
   };
 }
