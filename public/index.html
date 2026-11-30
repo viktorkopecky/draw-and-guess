@@ -3,49 +3,190 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#0b1020" />
+    <meta name="theme-color" content="#fff6e6" />
+    <meta name="color-scheme" content="light" />
     <meta name="description" content="SketchDuel – multiplayerová hra, kde jeden kreslí a ostatní hádají." />
     <title>SketchDuel</title>
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
+    <svg class="svg-sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="i-pencil" viewBox="0 0 24 24">
+        <path d="M4 20l4.2-1 10.3-10.3a2 2 0 0 0 0-2.8l-.4-.4a2 2 0 0 0-2.8 0L5 15.8 4 20z" />
+        <path d="M13.5 6.5l4 4" />
+        <path d="M5 15.8l3.2 3.2" />
+      </symbol>
+      <symbol id="i-brush" viewBox="0 0 24 24">
+        <path d="M14.5 4.5l5 5-7.7 7.7a3 3 0 0 1-2.1.9H6.5v-3.2a3 3 0 0 1 .9-2.1l7.1-8.3z" />
+        <path d="M12 7l5 5" />
+        <path d="M6.5 17.5c-.8 1.5-2 2.2-3.5 2.3.4-1.3.9-2.4 2-3.1" />
+      </symbol>
+      <symbol id="i-palette" viewBox="0 0 24 24">
+        <path d="M12 3a9 9 0 1 0 0 18h1.2a2.3 2.3 0 0 0 1.5-4.1 2.3 2.3 0 0 1 1.4-4.1H19A2 2 0 0 0 21 11a9 9 0 0 0-9-8z" />
+        <circle cx="7.5" cy="10" r="1" />
+        <circle cx="10" cy="6.8" r="1" />
+        <circle cx="14.5" cy="7" r="1" />
+      </symbol>
+      <symbol id="i-star" viewBox="0 0 24 24">
+        <path d="M12 3l2.5 5.2 5.5.8-4 3.9 1 5.6L12 15.8 7 18.5l1-5.6-4-3.9 5.5-.8L12 3z" />
+      </symbol>
+      <symbol id="i-key" viewBox="0 0 24 24">
+        <circle cx="8" cy="8" r="4" />
+        <path d="M11 11l9 9" />
+        <path d="M17 17l2.5-2.5" />
+        <path d="M14.5 14.5L17 12" />
+      </symbol>
+      <symbol id="i-users" viewBox="0 0 24 24">
+        <circle cx="9" cy="8" r="3.2" />
+        <path d="M3.5 20c0-3 2.5-5.2 5.5-5.2s5.5 2.2 5.5 5.2" />
+        <path d="M16 5.4a3.2 3.2 0 0 1 0 6.2" />
+        <path d="M17 14.9c2.1.4 3.5 2.2 3.5 4.6" />
+      </symbol>
+      <symbol id="i-trophy" viewBox="0 0 24 24">
+        <path d="M8 4h8v5a4 4 0 0 1-8 0V4z" />
+        <path d="M8 6H5v1.5A3.5 3.5 0 0 0 8.5 11" />
+        <path d="M16 6h3v1.5A3.5 3.5 0 0 1 15.5 11" />
+        <path d="M12 13v4" />
+        <path d="M8.5 20h7" />
+        <path d="M9.5 17h5l.5 3h-6l.5-3z" />
+      </symbol>
+      <symbol id="i-chat" viewBox="0 0 24 24">
+        <path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 3.5V16A2.5 2.5 0 0 1 4 13.5v-7z" />
+        <path d="M8 8.5h8" />
+        <path d="M8 11.5h5" />
+      </symbol>
+      <symbol id="i-eraser" viewBox="0 0 24 24">
+        <path d="M4 15.5L13 6.5a2 2 0 0 1 2.8 0l2.7 2.7a2 2 0 0 1 0 2.8L11 20H7l-3-3a2 2 0 0 1 0-1.5z" />
+        <path d="M9 10.5l5.5 5.5" />
+        <path d="M11 20h9" />
+      </symbol>
+      <symbol id="i-sparkle" viewBox="0 0 24 24">
+        <path d="M12 3l1.6 5.4L19 10l-5.4 1.6L12 17l-1.6-5.4L5 10l5.4-1.6L12 3z" />
+        <path d="M18.5 15l.7 2.3 2.3.7-2.3.7-.7 2.3-.7-2.3-2.3-.7 2.3-.7.7-2.3z" />
+      </symbol>
+    </svg>
+
+    <div class="doodle-layer" aria-hidden="true">
+      <svg class="doodle doodle--squiggle" viewBox="0 0 140 50" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round">
+        <path d="M6 34c14-22 26 8 40-6s26 10 40-4 26 8 48-4" />
+        <path d="M14 44c12-12 22 4 34-4s22 6 34-2 24 6 44-2" opacity=".5" />
+      </svg>
+      <svg class="doodle doodle--star" viewBox="0 0 40 40">
+        <path d="M20 3l4.6 10.4L35 17l-10.4 3.6L20 31l-4.6-10.4L5 17l10.4-3.6L20 3z" fill="currentColor" stroke="none" />
+      </svg>
+      <svg class="doodle doodle--spark" viewBox="0 0 40 40">
+        <path d="M20 4l2.8 11.2L34 18l-11.2 2.8L20 32l-2.8-11.2L6 18l11.2-2.8L20 4z" fill="currentColor" stroke="none" />
+      </svg>
+      <svg class="doodle doodle--ring" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3">
+        <circle cx="24" cy="24" r="16" stroke-dasharray="5 7" />
+        <circle cx="24" cy="24" r="6" fill="currentColor" stroke="none" />
+      </svg>
+    </div>
+
     <div class="app-shell">
       <header class="topbar">
         <div class="brand">
-          <span class="brand-mark" aria-hidden="true">✎</span>
-          <span>SketchDuel</span>
+          <span class="brand-mark" aria-hidden="true">
+            <svg class="icon"><use href="#i-pencil"></use></svg>
+          </span>
+          <span class="brand-text">SketchDuel</span>
         </div>
-        <p id="connection-status" class="connection" data-state="connecting">
-          <span class="connection-dot" aria-hidden="true"></span>
-          <span id="connection-text">Připojování…</span>
-        </p>
+        <div class="topbar-right">
+          <div class="auth-actions">
+            <button id="auth-open-login" class="button ghost-button" type="button">Přihlásit se</button>
+            <button id="auth-open-register" class="button soft-button" type="button">Registrovat</button>
+          </div>
+          <p id="connection-status" class="connection" data-state="connecting">
+            <span class="connection-dot" aria-hidden="true"></span>
+            <span id="connection-text">Připojování…</span>
+          </p>
+        </div>
       </header>
 
       <main id="lobby-screen" class="screen lobby-screen">
         <section class="panel lobby-panel">
           <div class="hero">
-            <p class="eyebrow">Kresli · hádej · vyhrávej</p>
-            <h1>SketchDuel</h1>
-            <p class="subtitle">Rychlá hra pro 2–6 hráčů. Jeden kreslí, ostatní hádají slovo.</p>
+            <div class="hero-copy">
+              <p class="eyebrow">
+                <svg class="icon" aria-hidden="true"><use href="#i-sparkle"></use></svg>
+                Kresli · hádej · vyhrávej
+              </p>
+              <h1 class="hero-title">Sketch<span>Duel</span></h1>
+              <p class="subtitle">Rychlá kreslicí hra pro 2–6 hráčů. Jeden kreslí, ostatní hádají slovo a sbírají body.</p>
+              <ul class="hero-chips" aria-label="Rychlé informace">
+                <li class="chip chip--blue">2–6 hráčů</li>
+                <li class="chip chip--pink">1 kreslí</li>
+                <li class="chip chip--green">ostatní hádají</li>
+              </ul>
+            </div>
+            <div class="hero-art" aria-hidden="true">
+              <svg class="hero-illustration" viewBox="0 0 340 260" role="img" aria-label="Ilustrace tužky, štětce a papíru">
+                <defs>
+                  <linearGradient id="hero-paper" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0" stop-color="#fffdf7" />
+                    <stop offset="1" stop-color="#fff1d6" />
+                  </linearGradient>
+                </defs>
+                <ellipse cx="180" cy="132" rx="132" ry="104" fill="#e6dcff" />
+                <ellipse cx="112" cy="86" rx="46" ry="46" fill="#bfe6fa" />
+                <ellipse cx="252" cy="192" rx="60" ry="46" fill="#ffd2e2" />
+                <g transform="rotate(-7 178 130)">
+                  <rect x="92" y="58" width="170" height="146" rx="18" fill="url(#hero-paper)" stroke="#35334f" stroke-width="3" />
+                  <path d="M120 96c18-14 34 12 52-2s34 10 52-4" fill="none" stroke="#6fbde4" stroke-width="6" stroke-linecap="round" />
+                  <path d="M120 120c14 10 26-8 40 2s28-10 44 0" fill="none" stroke="#ff9dbb" stroke-width="6" stroke-linecap="round" />
+                  <circle cx="132" cy="154" r="11" fill="#ffe6a3" stroke="#35334f" stroke-width="3" />
+                  <path d="M160 154h56" stroke="#35334f" stroke-width="4" stroke-linecap="round" opacity=".35" />
+                  <path d="M160 168h38" stroke="#35334f" stroke-width="4" stroke-linecap="round" opacity=".22" />
+                </g>
+                <g transform="rotate(24 240 150)">
+                  <rect x="228" y="56" width="30" height="150" rx="14" fill="#ffe6a3" stroke="#35334f" stroke-width="3" />
+                  <path d="M228 190l15 26 15-26z" fill="#ffd9b0" stroke="#35334f" stroke-width="3" stroke-linejoin="round" />
+                  <path d="M236 206l7 12 7-12z" fill="#35334f" />
+                  <rect x="228" y="56" width="30" height="26" rx="12" fill="#ff9dbb" stroke="#35334f" stroke-width="3" />
+                </g>
+                <g transform="rotate(-32 86 170)">
+                  <rect x="72" y="96" width="24" height="118" rx="12" fill="#9be3c0" stroke="#35334f" stroke-width="3" />
+                  <path d="M72 80c0-14 24-14 24 0v18H72z" fill="#bfe6fa" stroke="#35334f" stroke-width="3" />
+                  <path d="M72 208c0 16 24 16 24 0" fill="#6fbde4" stroke="#35334f" stroke-width="3" />
+                </g>
+                <path d="M60 54l4 12 12 4-12 4-4 12-4-12-12-4 12-4 4-12z" fill="#ffe6a3" stroke="#35334f" stroke-width="2.5" stroke-linejoin="round" />
+                <path d="M286 66l3 9 9 3-9 3-3 9-3-9-9-3 9-3 3-9z" fill="#ffd2e2" stroke="#35334f" stroke-width="2.5" stroke-linejoin="round" />
+                <circle cx="284" cy="128" r="6" fill="#8fe0b3" stroke="#35334f" stroke-width="2.5" />
+                <circle cx="56" cy="122" r="5" fill="#ff9dbb" stroke="#35334f" stroke-width="2.5" />
+              </svg>
+            </div>
           </div>
 
           <div class="lobby-grid">
-            <section class="lobby-card">
+            <section class="lobby-card lobby-card--create">
+              <span class="card-icon card-icon--yellow" aria-hidden="true">
+                <svg class="icon"><use href="#i-pencil"></use></svg>
+              </span>
               <h2>Vytvořit místnost</h2>
               <p class="hint">Zadej přezdívku a založ vlastní hru.</p>
               <label class="field" for="nickname">Přezdívka</label>
               <input id="nickname" type="text" maxlength="16" autocomplete="nickname" placeholder="Např. PIXL" />
-              <button id="create-room" class="button primary-button full-width" type="button">Vytvořit místnost</button>
+              <button id="create-room" class="button primary-button full-width" type="button">
+                <svg class="icon" aria-hidden="true"><use href="#i-pencil"></use></svg>
+                Vytvořit místnost
+              </button>
             </section>
 
-            <section class="lobby-card">
+            <section class="lobby-card lobby-card--join">
+              <span class="card-icon card-icon--blue" aria-hidden="true">
+                <svg class="icon"><use href="#i-key"></use></svg>
+              </span>
               <h2>Připojit se</h2>
               <p class="hint">Zadej šestimístný kód místnosti od kamaráda.</p>
               <form id="join-form" class="join-form">
                 <label class="sr-only" for="room-code">Kód místnosti</label>
                 <input id="room-code" type="text" maxlength="6" placeholder="Kód místnosti" autocomplete="off" spellcheck="false" />
-                <button class="button" type="submit">Připojit</button>
+                <button class="button" type="submit">
+                  <svg class="icon" aria-hidden="true"><use href="#i-key"></use></svg>
+                  Připojit
+                </button>
               </form>
+              <p class="join-tip">Kód má 6 znaků, třeba <strong>ABC123</strong>.</p>
             </section>
           </div>
 
@@ -62,9 +203,10 @@
       <main id="room-screen" class="screen hidden">
         <section class="panel room-panel">
           <header class="room-header">
-            <div>
+            <div class="room-code-wrap">
               <p class="eyebrow">Kód místnosti</p>
               <h2 id="room-code-display" class="room-code">------</h2>
+              <span class="room-code-hint">Pošli kód kamarádům a hrajte spolu.</span>
             </div>
             <div class="room-header-actions">
               <p id="room-status" class="status" data-state="connecting">Čekárna</p>
@@ -74,6 +216,27 @@
 
           <section id="waiting-panel" class="waiting-panel">
             <div class="waiting-main">
+              <div class="waiting-illustration" aria-hidden="true">
+                <svg viewBox="0 0 200 120" role="img" aria-label="Ilustrace připravených pastelek">
+                  <ellipse cx="100" cy="106" rx="72" ry="11" fill="#efe4cc" />
+                  <g transform="rotate(-12 60 70)">
+                    <rect x="50" y="30" width="18" height="66" rx="8" fill="#bfe6fa" stroke="#35334f" stroke-width="2.5" />
+                    <path d="M50 96l9 14 9-14z" fill="#ffd9b0" stroke="#35334f" stroke-width="2.5" stroke-linejoin="round" />
+                    <path d="M55 104l4 6 4-6z" fill="#35334f" />
+                  </g>
+                  <g transform="rotate(4 100 70)">
+                    <rect x="91" y="24" width="18" height="70" rx="8" fill="#ffe6a3" stroke="#35334f" stroke-width="2.5" />
+                    <path d="M91 94l9 14 9-14z" fill="#ffd9b0" stroke="#35334f" stroke-width="2.5" stroke-linejoin="round" />
+                    <path d="M96 102l4 6 4-6z" fill="#35334f" />
+                  </g>
+                  <g transform="rotate(14 140 70)">
+                    <rect x="131" y="30" width="18" height="66" rx="8" fill="#ffd2e2" stroke="#35334f" stroke-width="2.5" />
+                    <path d="M131 96l9 14 9-14z" fill="#ffd9b0" stroke="#35334f" stroke-width="2.5" stroke-linejoin="round" />
+                    <path d="M136 104l4 6 4-6z" fill="#35334f" />
+                  </g>
+                  <path d="M164 40l2.5 7 7 2.5-7 2.5-2.5 7-2.5-7-7-2.5 7-2.5 2.5-7z" fill="#fff" stroke="#35334f" stroke-width="2" stroke-linejoin="round" />
+                </svg>
+              </div>
               <p class="eyebrow">Připraveni k hře?</p>
               <h2 class="section-title">Čekárna</h2>
               <p id="room-message" class="note"></p>
@@ -84,7 +247,10 @@
             </div>
             <aside class="inset waiting-aside">
               <div class="section-head">
-                <h3>Hráči <span id="player-count" class="muted"></span></h3>
+                <h3>
+                  <svg class="icon" aria-hidden="true"><use href="#i-users"></use></svg>
+                  Hráči <span id="player-count" class="muted"></span>
+                </h3>
               </div>
               <ul id="player-list" class="player-list"></ul>
             </aside>
@@ -93,7 +259,9 @@
           <section id="game-panel" class="game-panel hidden">
             <header class="game-header">
               <div id="round-info" class="round-chip"></div>
-              <div id="time-left" class="timer"><span id="timer-value">60</span><span class="timer-unit">s</span></div>
+              <div id="time-left" class="timer" data-low="false">
+                <span id="timer-value">60</span><span class="timer-unit">s</span>
+              </div>
               <button id="lobby-button" class="button ghost-button hidden" type="button">Zpět do čekárny</button>
             </header>
 
@@ -118,10 +286,15 @@
                       <input id="draw-width" type="range" min="4" max="50" value="12" />
                       <output id="width-value" for="draw-width">12</output>
                     </div>
-                    <button id="draw-eraser" class="button tool-button" type="button" aria-pressed="false">Guma</button>
+                    <button id="draw-eraser" class="button tool-button" type="button" aria-pressed="false">
+                      <svg class="icon" aria-hidden="true"><use href="#i-eraser"></use></svg>
+                      Guma
+                    </button>
                     <button id="draw-clear" class="button tool-button" type="button">Vymazat</button>
                   </div>
-                  <canvas id="draw-canvas" aria-label="Kreslicí plocha"></canvas>
+                  <div class="canvas-frame">
+                    <canvas id="draw-canvas" aria-label="Kreslicí plocha"></canvas>
+                  </div>
                   <p id="draw-status" class="note"></p>
                 </div>
 
@@ -133,12 +306,22 @@
               </div>
 
               <aside class="game-aside">
-                <div class="inset">
-                  <div class="section-head"><h3>Hráči</h3></div>
+                <div class="inset player-panel">
+                  <div class="section-head">
+                    <h3>
+                      <svg class="icon" aria-hidden="true"><use href="#i-users"></use></svg>
+                      Hráči
+                    </h3>
+                  </div>
                   <ul id="game-player-list" class="player-list compact"></ul>
                 </div>
                 <div class="inset chat-panel">
-                  <div class="section-head"><h3>Herní chat</h3></div>
+                  <div class="section-head">
+                    <h3>
+                      <svg class="icon" aria-hidden="true"><use href="#i-chat"></use></svg>
+                      Herní chat
+                    </h3>
+                  </div>
                   <ul id="game-feed" class="feed" aria-live="polite"></ul>
                 </div>
               </aside>
@@ -147,6 +330,9 @@
 
           <section id="result-panel" class="result-panel hidden">
             <div class="result-head">
+              <span class="result-trophy" aria-hidden="true">
+                <svg class="icon"><use href="#i-trophy"></use></svg>
+              </span>
               <p class="eyebrow">Konec hry</p>
               <h2 class="section-title">Výsledky</h2>
               <p id="result-reason" class="note"></p>
@@ -162,6 +348,46 @@
           <p id="room-error" class="error" role="alert"></p>
         </section>
       </main>
+    </div>
+
+    <div id="auth-modal" class="auth-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+      <div class="auth-card panel">
+        <button id="auth-close" class="auth-close" type="button" aria-label="Zavřít">×</button>
+        <div class="auth-art" aria-hidden="true">
+          <span class="auth-art-blob auth-art-blob--blue"></span>
+          <span class="auth-art-blob auth-art-blob--pink"></span>
+          <span class="auth-art-badge">
+            <svg class="icon"><use href="#i-palette"></use></svg>
+          </span>
+        </div>
+        <p class="eyebrow">Tvůj profil</p>
+        <h2 id="auth-title" class="section-title">Vítej v SketchDuel</h2>
+        <p class="note">Přihlášení je zatím jen náhled designu. Hrát můžeš i bez účtu.</p>
+        <div class="auth-tabs" role="tablist" aria-label="Přihlášení nebo registrace">
+          <button id="auth-tab-login" class="auth-tab is-active" type="button" role="tab" aria-selected="true">Přihlásit se</button>
+          <button id="auth-tab-register" class="auth-tab" type="button" role="tab" aria-selected="false">Registrace</button>
+        </div>
+
+        <form id="auth-login-form" class="auth-form">
+          <label class="field" for="auth-login-email">E-mail</label>
+          <input id="auth-login-email" type="email" placeholder="ty@example.com" autocomplete="email" />
+          <label class="field" for="auth-login-password">Heslo</label>
+          <input id="auth-login-password" type="password" placeholder="••••••••" autocomplete="current-password" />
+          <button class="button primary-button full-width" type="submit">Přihlásit se</button>
+        </form>
+
+        <form id="auth-register-form" class="auth-form hidden">
+          <label class="field" for="auth-register-name">Přezdívka</label>
+          <input id="auth-register-name" type="text" maxlength="16" placeholder="Např. PIXL" autocomplete="nickname" />
+          <label class="field" for="auth-register-email">E-mail</label>
+          <input id="auth-register-email" type="email" placeholder="ty@example.com" autocomplete="email" />
+          <label class="field" for="auth-register-password">Heslo</label>
+          <input id="auth-register-password" type="password" placeholder="••••••••" autocomplete="new-password" />
+          <button class="button primary-button full-width" type="submit">Vytvořit účet</button>
+        </form>
+
+        <p id="auth-message" class="note auth-message" role="status"></p>
+      </div>
     </div>
 
     <script src="/socket.io/socket.io.js"></script>

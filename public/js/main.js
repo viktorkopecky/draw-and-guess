@@ -1,5 +1,6 @@
 'use strict';
 
+import { setupAuth } from './auth.js';
 import { setupLobby } from './lobby.js';
 import { setupRoom } from './room.js';
 
@@ -16,5 +17,6 @@ socket.on('connect', () => setStatus('Připojeno k serveru', 'online'));
 socket.on('disconnect', () => setStatus('Odpojeno od serveru', 'offline'));
 socket.on('connect_error', () => setStatus('Chyba připojení', 'error'));
 
+setupAuth();
 setupLobby(socket);
 setupRoom(socket);

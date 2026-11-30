@@ -5,13 +5,13 @@
 - ✅ Místnosti v paměti, 6 znaků, 2–6 hráčů, čekárna, připravenost.
 - ✅ Server řídí kolo, slovo jen kreslíř, body, konec kola/hry, čisté časovače.
 - ✅ `draw:*`: dávky bodů, normalizované souřadnice, guma, clear, sync; server ověřuje práva i data.
-- ✅ Canvas a tmavé responzivní UI: lobby, čekárna, hra, výsledky; bez knihoven.
-- ✅ Testy: `npm test` 15/15 vč. 3 hráčů, kreslení a kontroly obrazovek.
-- ✅ Docker: `Dockerfile` (node:22-alpine, USER node, exec CMD, healthcheck), `compose.yaml`, `.dockerignore`.
-- ✅ README.md: Docker i lokální běh, pravidla hry, health endpointy.
-- ✅ Ověřeno: `npm ci --omit=dev`, YAML, health, Socket.IO přes LAN IP, SIGTERM, `npm test` 15/15.
-- ⚠️ Docker CLI zde není nainstalován – `docker compose up --build` nešlo v tomto prostředí spustit.
-- ✅ Server po ověření zastaven.
+- ✅ Světlý cartoon design: krémové pozadí, pastelové barvy, zaoblené karty, stíny a ilustrace.
+- ✅ Nové UI: hlavní nabídka, náhled přihlášení/registrace, čekárna, hra, nástroje, chat, hráči, výsledky.
+- ✅ Kreslicí plocha zůstává čistá a bílá; responzivní rozvržení a jemné animace.
+- ✅ Zachovány všechny Socket.IO události a herní handlery; backend beze změn.
+- ✅ Testy: `npm test` 15/15; Socket.IO hra (vytvoření, připravenost, start, tah, tip, clear) ověřena.
+- ✅ Statické soubory a health endpointy 200; auth náhled ověřen (open/taby/zavření/Escape).
+- ✅ Docker: `node:22-alpine`, uživatel `node`, healthcheck, `compose.yaml` na 0.0.0.0:3000.
 - ⏳ Zbývá: Kubernetes (ClusterIP + Ingress).
 
-Poslední aktualizace: 2026-11-29
+Poslední aktualizace: 2026-11-30
