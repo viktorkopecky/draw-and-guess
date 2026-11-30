@@ -1169,6 +1169,26 @@ input:not([type="range"]):not([type="color"]):focus {
   white-space: pre-wrap;
 }
 
+.hint-char {
+  display: inline-block;
+  min-width: 0.72em;
+  text-align: center;
+}
+
+.hint-char.is-hidden {
+  color: var(--muted);
+  opacity: 0.8;
+}
+
+.hint-char.is-revealed {
+  color: var(--purple-ink);
+  animation: hint-pop 320ms ease-out;
+}
+
+.hint-char.is-fixed {
+  color: var(--ink);
+}
+
 .word-count {
   margin: 0.3rem 0 0;
   color: var(--muted);
@@ -1704,6 +1724,18 @@ output {
   from {
     opacity: 0;
     transform: translateY(12px) scale(0.96);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes hint-pop {
+  from {
+    opacity: 0.35;
+    transform: scale(0.65) translateY(0.12em);
   }
 
   to {

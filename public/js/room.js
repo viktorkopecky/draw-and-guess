@@ -44,6 +44,60 @@ export function setupRoom(socket) {
   let myId = null;
   let assignedWord = '';
   let playedGame = false;
+  let lastHintKey = '';
+  let lastHintRound = '';
+  let lastWaitingPlayersKey = '';
+  let lastGamePlayersKey = '';
+  let timerId = null;
+  let clockOffset = 0;
+
+  function setText(element, value) {
+    const text = String(value ?? '');
+    if (element.textContent !== text) element.textContent = text;
+  }
+
+  function stopTimer() {
+    if (timerId !== null) {
+      clearInterval(timerId);
+      timerId = null;
+    }
+  }
+
+  function updateTimer() {
+    if (!state || !state.game) return;
+    const game = state.game;
+    if (state.phase !== 'playing' || game.phase !== 'drawing') return;
+
+    const serverNow = Date.now() + clockOffset;
+    const remaining = Number.isFinite(game.endsAt)
+      ? Math.max(0, Math.ceil((game.endsAt - serverNow) / 1000))
+      : Math.max(0, Number(game.timeLeft) || 0);
+    setText(timerValueEl, remaining);
+    const low = String(remaining <= 10);
+    if (timeLeftEl.dataset.low !== low) timeLeftEl.dataset.low = low;
+  }
+
+  function startTimer() {
+    if (timerId !== null) return;
+    timerId = setInterval(updateTimer, 1000);
+    if (typeof timerId.unref === 'function') timerId.unref();
+  }
+
+  function renderTimer(game) {
+    if (!game) {
+      stopTimer();
+      return;
+    }
+    if (Number.isFinite(game.serverNow)) clockOffset = game.serverNow - Date.now();
+    if (state.phase === 'playing' && game.phase === 'drawing') {
+      updateTimer();
+      startTimer();
+    } else {
+      stopTimer();
+      setText(timerValueEl, Math.max(0, Number(game.timeLeft) || 0));
+      if (timeLeftEl.dataset.low !== 'false') timeLeftEl.dataset.low = 'false';
+    }
+  }
 
   function showScreen(inRoom) {
     lobbyScreen.classList.toggle('hidden', inRoom);
@@ -57,10 +111,16 @@ export function setupRoom(socket) {
   }
 
   function resetToLobby() {
+    stopTimer();
     state = null;
     myId = null;
     assignedWord = '';
     playedGame = false;
+    lastHintKey = '';
+    lastHintRound = '';
+    lastWaitingPlayersKey = '';
+    lastGamePlayersKey = '';
+    clockOffset = 0;
     errorEl.textContent = '';
     messageEl.textContent = '';
     wordDisplay.textContent = '';
@@ -174,28 +234,77 @@ export function setupRoom(socket) {
     if (!state.settings) return;
     const isHost = state.hostId === myId;
     const editable = state.settingsEditable === true && isHost;
-    roundSecondsSelect.value = String(state.settings.roundSeconds);
-    roundsPerPlayerSelect.value = String(state.settings.roundsPerPlayer);
+    const roundValue = String(state.settings.roundSeconds);
+    const roundsValue = String(state.settings.roundsPerPlayer);
+    if (roundSecondsSelect.value !== roundValue) roundSecondsSelect.value = roundValue;
+    if (roundsPerPlayerSelect.value !== roundsValue) roundsPerPlayerSelect.value = roundsValue;
     roundSecondsSelect.disabled = !editable;
     roundsPerPlayerSelect.disabled = !editable;
     const totalRounds = state.totalRounds || state.playerCount * state.settings.roundsPerPlayer;
-    settingsNoteEl.textContent = `${state.settings.roundSeconds} s na kolo · ${state.settings.roundsPerPlayer}× na hráče · celkem ${totalRounds} kol`;
+    setText(settingsNoteEl, `${state.settings.roundSeconds} s na kolo · ${state.settings.roundsPerPlayer}× na hráče · celkem ${totalRounds} kol`);
     if (settingsBadgeEl) {
-      settingsBadgeEl.textContent = editable ? 'Můžeš upravit' : 'Jen zakladatel';
+      setText(settingsBadgeEl, editable ? 'Můžeš upravit' : 'Jen zakladatel');
     }
   }
 
   function renderWaiting() {
-    countEl.textContent = `(${state.playerCount}/${state.maxPlayers})`;
+    setText(countEl, `(${state.playerCount}/${state.maxPlayers})`);
     renderSettings();
-    listEl.replaceChildren(...state.players.map(renderWaitingPlayer));
-    readyBtn.textContent = state.players.some((player) => player.id === myId && player.ready)
+    const playersKey = `${state.hostId}#${myId}#${state.players
+      .map((player) => `${player.id}:${player.name}:${player.ready ? 1 : 0}`)
+      .join('|')}`;
+    if (playersKey !== lastWaitingPlayersKey) {
+      lastWaitingPlayersKey = playersKey;
+      listEl.replaceChildren(...state.players.map(renderWaitingPlayer));
+    }
+    setText(readyBtn, state.players.some((player) => player.id === myId && player.ready)
       ? 'Zrušit připravenost'
-      : 'Připraven/a';
-    startBtn.textContent = playedGame ? 'Spustit novou hru' : 'Spustit hru';
+      : 'Připraven/a');
+    setText(startBtn, playedGame ? 'Spustit novou hru' : 'Spustit hru');
     startBtn.disabled = !state.canStart;
     readyBtn.disabled = state.phase !== 'waiting';
-    messageEl.textContent = `Připraveno ${state.readyCount}/${state.playerCount}. Pro start je třeba alespoň ${state.minPlayers} hráčů.`;
+    setText(messageEl, `Připraveno ${state.readyCount}/${state.playerCount}. Pro start je třeba alespoň ${state.minPlayers} hráčů.`);
+  }
+
+  function countHintLetters(hint) {
+    return Array.from(hint).filter((char) => char === '_' || /[\p{L}]/u.test(char)).length;
+  }
+
+  function hintCharStyle(char) {
+    if (char === '_') return { className: 'hint-char is-hidden', text: '_' };
+    if (/[\p{L}]/u.test(char)) return { className: 'hint-char is-revealed', text: char };
+    return { className: 'hint-char is-fixed', text: char };
+  }
+
+  function renderHint(hint, round) {
+    const key = `${round}|${hint}`;
+    if (key === lastHintKey) return;
+
+    const chars = Array.from(hint);
+    // U stejného kola jen změň znaky, které se skutečně odhalily. Díky tomu
+    // zůstanou už odhalená písmena v DOM stabilní a animuje se jen nové.
+    if (round === lastHintRound && wordHintEl.children.length === chars.length) {
+      lastHintKey = key;
+      chars.forEach((char, index) => {
+        const span = wordHintEl.children[index];
+        const style = hintCharStyle(char);
+        if (span.className !== style.className) span.className = style.className;
+        if (span.textContent !== style.text) span.textContent = style.text;
+      });
+      return;
+    }
+
+    lastHintKey = key;
+    lastHintRound = round;
+    wordHintEl.replaceChildren(
+      ...chars.map((char) => {
+        const style = hintCharStyle(char);
+        const span = document.createElement('span');
+        span.className = style.className;
+        span.textContent = style.text;
+        return span;
+      }),
+    );
   }
 
   function renderGame(me) {
@@ -204,10 +313,16 @@ export function setupRoom(socket) {
     const drawing = state.phase === 'playing' && game.phase === 'drawing';
     const drawer = state.players.find((player) => player.id === game.drawerId);
 
-    gamePlayerListEl.replaceChildren(...state.players.map((player) => renderGamePlayer(player, game)));
-    roundInfoEl.textContent = `Kolo ${game.round}/${game.totalRounds}`;
-    timerValueEl.textContent = String(game.timeLeft);
-    timeLeftEl.dataset.low = String(drawing && game.timeLeft <= 10);
+    const playersKey = `${myId}#${game.round}#${game.phase}#${game.drawerId}#${(game.guessedIds || []).join(',')}#${state.players
+      .map((player) => `${player.id}:${player.name}:${player.score || 0}`)
+      .join('|')}`;
+    if (playersKey !== lastGamePlayersKey) {
+      lastGamePlayersKey = playersKey;
+      gamePlayerListEl.replaceChildren(...state.players.map((player) => renderGamePlayer(player, game)));
+    }
+
+    setText(roundInfoEl, `Kolo ${game.round}/${game.totalRounds}`);
+    renderTimer(game);
 
     canvas.update({
       active: drawing,
@@ -221,25 +336,25 @@ export function setupRoom(socket) {
     wordDisplay.classList.remove('hidden');
 
     if (drawing) {
-      wordLabelEl.textContent = 'Hledané slovo';
+      setText(wordLabelEl, 'Hledané slovo');
       if (isDrawer) {
-        wordDisplay.textContent = assignedWord ? `Slovo: ${assignedWord}` : 'Čekám na slovo…';
-        messageEl.textContent = 'Kresli slovo. Ostatní ho hádají v chatu.';
+        setText(wordDisplay, assignedWord ? `Slovo: ${assignedWord}` : 'Čekám na slovo…');
+        setText(messageEl, 'Kresli slovo. Ostatní ho hádají v chatu.');
       } else {
-        wordDisplay.textContent = '';
+        setText(wordDisplay, '');
         wordDisplay.classList.add('hidden');
-        wordHintEl.textContent = game.hint;
+        renderHint(game.hint || '', game.round);
         wordHintEl.classList.remove('hidden');
-        const letters = Array.from(game.hint).filter((char) => char === '_').length;
-        wordCountEl.textContent = `${letters} písmen`;
+        const letters = countHintLetters(game.hint || '');
+        setText(wordCountEl, `${letters} písmen`);
         wordCountEl.classList.remove('hidden');
-        messageEl.textContent = 'Sleduj kresbu a napiš svůj tip do chatu.';
+        setText(messageEl, 'Sleduj kresbu a napiš svůj tip do chatu.');
       }
       guessForm.classList.toggle('hidden', !me || isDrawer);
     } else {
-      wordLabelEl.textContent = 'Kolo skončilo';
-      wordDisplay.textContent = game.lastWord ? `Slovo bylo: ${game.lastWord}` : '';
-      messageEl.textContent = game.lastReason ? `Důvod: ${game.lastReason}` : '';
+      setText(wordLabelEl, 'Kolo skončilo');
+      setText(wordDisplay, game.lastWord ? `Slovo bylo: ${game.lastWord}` : '');
+      setText(messageEl, game.lastReason ? `Důvod: ${game.lastReason}` : '');
       guessForm.classList.add('hidden');
     }
   }
@@ -258,26 +373,27 @@ export function setupRoom(socket) {
 
   function render() {
     if (!state) return;
+    if (state.phase !== 'playing') stopTimer();
     const me = state.players.find((player) => player.id === myId) || null;
     const isHost = state.hostId === myId;
-    codeEl.textContent = state.code;
+    setText(codeEl, state.code);
     statusEl.dataset.state = state.phase === 'ended' ? 'offline' : 'online';
     readyBtn.classList.toggle('hidden', state.phase !== 'waiting');
     startBtn.classList.toggle('hidden', state.phase !== 'waiting' || !isHost);
 
     if (state.phase === 'waiting') {
       setView('waiting');
-      statusEl.textContent = 'Čekárna';
+      setText(statusEl, 'Čekárna');
       renderWaiting();
       canvas.update({ active: false, canDraw: false, round: 0, drawerName: '' });
     } else if (state.phase === 'playing') {
       setView('playing');
-      statusEl.textContent = 'Hra probíhá';
+      setText(statusEl, 'Hra probíhá');
       playedGame = true;
       renderGame(me);
     } else {
       setView('ended');
-      statusEl.textContent = 'Hra skončila';
+      setText(statusEl, 'Hra skončila');
       playedGame = true;
       renderResults();
       canvas.update({ active: false, canDraw: false, round: 0, drawerName: '' });
@@ -348,6 +464,17 @@ export function setupRoom(socket) {
     if (!word || roomScreen.classList.contains('hidden')) return;
     assignedWord = word;
     if (state) render();
+  });
+
+  socket.on('game:hint', ({ round, hint } = {}) => {
+    if (roomScreen.classList.contains('hidden')) return;
+    if (!state || !state.game || state.game.round !== round) return;
+    if (state.phase !== 'playing' || state.game.phase !== 'drawing') return;
+    state.game.hint = hint || '';
+    if (state.game.drawerId !== myId) {
+      renderHint(state.game.hint, round);
+      wordHintEl.classList.remove('hidden');
+    }
   });
 
   socket.on('game:message', ({ name, text, type } = {}) => {

@@ -116,11 +116,13 @@ function waitingState(readyCount = 0) {
 }
 
 function playingState(guessedIds = []) {
+  const now = Date.now();
   return {
     ...waitingState(2),
     phase: 'playing',
     game: {
       round: 1, totalRounds: 2, phase: 'drawing', drawerId: 'p0', timeLeft: 60,
+      endsAt: now + 60_000, serverNow: now,
       hint: '____', lastWord: null, lastReason: null, guessedCount: guessedIds.length,
       guessedIds,
       ranking: [
@@ -153,9 +155,27 @@ test('hlavní obrazovky: lobby, čekárna, hra a výsledky', async () => {
   assert.ok(!elements.get('start-button').classList.contains('hidden'));
   assert.equal(elements.get('start-button').disabled, true);
 
+  const waitingPlayerNode = elements.get('player-list').children[0];
+  socket.emit('room:state', waitingState(1));
+  assert.equal(elements.get('player-list').children[0], waitingPlayerNode);
+
   socket.emit('room:state', waitingState(2));
+  assert.notEqual(elements.get('player-list').children[0], waitingPlayerNode);
   assert.ok(!elements.get('start-button').classList.contains('hidden'));
   assert.equal(elements.get('start-button').disabled, false);
+
+  // Připojení a odpojení hráče se v seznamu projeví.
+  const joined = {
+    ...waitingState(2),
+    players: [...waitingState(2).players, { id: 'p2', name: 'Gama', ready: false, score: 0 }],
+    playerCount: 3,
+  };
+  socket.emit('room:state', joined);
+  assert.match(elements.get('player-list').textContent, /Gama/);
+  const threePlayerNode = elements.get('player-list').children[0];
+  socket.emit('room:state', waitingState(2));
+  assert.doesNotMatch(elements.get('player-list').textContent, /Gama/);
+  assert.notEqual(elements.get('player-list').children[0], threePlayerNode);
 
   assert.equal(elements.get('round-seconds-select').value, '60');
   assert.equal(elements.get('round-seconds-select').disabled, false);
@@ -192,6 +212,47 @@ test('hlavní obrazovky: lobby, čekárna, hra a výsledky', async () => {
   socket.emit('room:state', playingState(['p0']));
   assert.equal(elements.get('word-hint').textContent, '____');
   assert.equal(elements.get('word-count').textContent, '4 písmen');
+
+  socket.emit('game:hint', { round: 1, hint: '_AB_' });
+  assert.equal(elements.get('word-hint').textContent, '_AB_');
+  const hintChars = elements.get('word-hint').children;
+  assert.equal(hintChars[0].className, 'hint-char is-hidden');
+  assert.equal(hintChars[1].className, 'hint-char is-revealed');
+  assert.equal(hintChars[2].className, 'hint-char is-revealed');
+  assert.equal(hintChars[3].className, 'hint-char is-hidden');
+  assert.equal(elements.get('word-count').textContent, '4 písmen');
+
+  // Další nápověda odhalí jen nové písmeno, už odhalené uzly zůstanou stejné.
+  const firstRevealed = hintChars[1];
+  const secondRevealed = hintChars[2];
+  socket.emit('game:hint', { round: 1, hint: '_ABC' });
+  assert.equal(elements.get('word-hint').children[1], firstRevealed);
+  assert.equal(elements.get('word-hint').children[2], secondRevealed);
+  assert.equal(elements.get('word-hint').children[3].className, 'hint-char is-revealed');
+
+  // Nápověda z jiného kola se ignoruje.
+  socket.emit('game:hint', { round: 2, hint: 'XXXX' });
+  assert.equal(elements.get('word-hint').textContent, '_ABC');
+
+  // Stejná data nesmí znovu vytvořit DOM nápovědy ani seznamu hráčů.
+  const revealedNode = hintChars[1];
+  const gamePlayerNode = elements.get('game-player-list').children[0];
+  const stable = playingState(['p0']);
+  stable.game.hint = '_ABC';
+  stable.game.timeLeft = 59;
+  socket.emit('room:state', stable);
+  assert.equal(elements.get('word-hint').children[1], revealedNode);
+  assert.equal(elements.get('game-player-list').children[0], gamePlayerNode);
+
+  // Skóre se změnilo, takže se seznam hráčů překreslí; nápověda zůstane stabilní.
+  const scored = playingState(['p0']);
+  scored.game.hint = '_ABC';
+  scored.players[1].score = 4;
+  socket.emit('room:state', scored);
+  assert.notEqual(elements.get('game-player-list').children[0], gamePlayerNode);
+  assert.match(elements.get('game-player-list').textContent, /4 b/);
+  assert.equal(elements.get('word-hint').children[1], revealedNode);
+
   assert.match(elements.get('game-player-list').textContent, /Uhodl/);
   assert.ok(!elements.get('guess-form').classList.contains('hidden'));
 
@@ -227,4 +288,26 @@ test('hlavní obrazovky: lobby, čekárna, hra a výsledky', async () => {
   assert.match(elements.get('ranking-list').textContent, /Beta/);
   assert.match(elements.get('ranking-list').textContent, /6 b/);
   assert.ok(!elements.get('result-lobby-button').classList.contains('hidden'));
+});
+
+test('lokální časovač běží každou sekundu bez překreslení seznamu hráčů', async () => {
+  const elements = installDom();
+  const { setupRoom } = await import('../public/js/room.js');
+  const socket = new EventEmitter();
+  setupRoom(socket);
+
+  socket.emit('room:joined', { playerId: 'p0', code: 'ABC123' });
+  socket.emit('room:state', playingState());
+
+  const timerEl = elements.get('timer-value');
+  const playerNode = elements.get('game-player-list').children[0];
+  assert.equal(timerEl.textContent, '60');
+
+  await new Promise((resolve) => setTimeout(resolve, 1100));
+
+  const remaining = Number(timerEl.textContent);
+  assert.ok(remaining < 60 && remaining >= 58, `timer=${timerEl.textContent}`);
+  assert.equal(elements.get('game-player-list').children[0], playerNode);
+
+  socket.emit('room:left');
 });

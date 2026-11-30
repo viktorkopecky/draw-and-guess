@@ -32,7 +32,9 @@ Signály `SIGTERM`/`SIGINT` jsou předávány přímo Node procesu. Healthcheck 
    synchronizují. Po startu se nastavení uzamkne.
 3. Všichni se označí jako připravení; zakladatel spustí hru.
 4. Kreslící hráč vidí slovo a nástroje (barva, tloušťka, guma, vymazání). Ostatní
-   vidí počet písmen a kresbu v reálném čase a tipují do chatu.
+   vidí masku slova; po první a druhé třetině času se jako nápověda náhodně odhalí
+   jedno písmeno. Kresbu sledují v reálném čase a tipují do chatu. Zbývající čas
+   si klient počítá lokálně z času ukončení kola, o konci kola rozhoduje server.
 5. Každý hráč kreslí zvolený počet kol. Uhádnuvší dostává 2 body, kreslíř 1 bod.
 6. Po posledním kole se zobrazí výsledky a zakladatel může připravit novou hru.
 
@@ -46,7 +48,7 @@ Oba vracejí `200` s JSON odpovědí.
 ## Struktura
 
 - `server.js` – HTTP server, Express a Socket.IO
-- `src/` – místnosti, herní logika, nastavení hry, validace, kreslení, healthcheck
+- `src/` – místnosti, herní logika a nápovědy, nastavení hry, validace, kreslení, healthcheck
 - `public/` – HTML, CSS a vanilla JavaScript (lobby, místnost, canvas)
 - `test/` – jednotkové a integrační testy (synchronizace hráčů i nastavení místnosti)
 

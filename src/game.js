@@ -12,12 +12,17 @@ const WORDS = require('./words');
 
 const events = new EventEmitter();
 
+const HINTS_PER_ROUND = 2;
+const HINT_THRESHOLDS = [1 / 3, 2 / 3];
+
 function clearTimers(gameState) {
   if (!gameState) return;
   if (gameState.timerId) clearInterval(gameState.timerId);
   if (gameState.revealTimerId) clearTimeout(gameState.revealTimerId);
+  if (gameState.hintTimerId) clearTimeout(gameState.hintTimerId);
   gameState.timerId = null;
   gameState.revealTimerId = null;
+  gameState.hintTimerId = null;
   gameState.endsAt = null;
 }
 
@@ -37,8 +42,96 @@ function normalize(value) {
     .replace(/[^\p{L}\p{N}]/gu, '');
 }
 
-function buildHint(word) {
-  return Array.from(word, (char) => (/[\p{L}]/u.test(char) ? '_' : char)).join('');
+function isLetter(char) {
+  return /[\p{L}]/u.test(char);
+}
+
+// Pozice písmen, ze kterých se náhodně vybírají nápovědy.
+function letterPositions(word) {
+  const positions = [];
+  Array.from(word).forEach((char, index) => {
+    if (isLetter(char)) positions.push(index);
+  });
+  return positions;
+}
+
+function chooseHintPositions(word) {
+  const positions = letterPositions(word);
+  // Alespoň jedno písmeno zůstane skryté, aby se před koncem kola neprozradilo celé slovo.
+  const maxHints = Math.max(0, Math.min(HINTS_PER_ROUND, positions.length - 1));
+  for (let i = positions.length - 1; i > 0; i -= 1) {
+    const j = randomInt(i + 1);
+    [positions[i], positions[j]] = [positions[j], positions[i]];
+  }
+  return positions.slice(0, maxHints);
+}
+
+function buildHint(word, positions = [], revealed = 0) {
+  const visible = new Set(positions.slice(0, revealed));
+  return Array.from(word, (char, index) => {
+    if (!isLetter(char)) return char;
+    return visible.has(index) ? char : '_';
+  }).join('');
+}
+
+function dueHints(gameState, now = Date.now()) {
+  if (!gameState || gameState.phase !== 'drawing' || !gameState.endsAt) return 0;
+  const totalMs = (gameState.roundSeconds || ROUND_SECONDS_DEFAULT) * 1000;
+  if (totalMs <= 0) return 0;
+  const elapsed = totalMs - (gameState.endsAt - now);
+  let count = 0;
+  for (const threshold of HINT_THRESHOLDS) {
+    if (elapsed >= totalMs * threshold) count += 1;
+  }
+  return count;
+}
+
+function syncHints(room) {
+  const gameState = room.game;
+  if (!gameState || room.phase !== 'playing' || gameState.phase !== 'drawing') return 0;
+
+  const target = Math.min(dueHints(gameState), gameState.hintPositions.length);
+  let emitted = 0;
+  while (gameState.hintsRevealed < target) {
+    gameState.hintsRevealed += 1;
+    emitted += 1;
+    events.emit('hint', {
+      room,
+      payload: {
+        round: gameState.roundIndex + 1,
+        hint: buildHint(gameState.word, gameState.hintPositions, gameState.hintsRevealed),
+        revealed: gameState.hintsRevealed,
+        total: gameState.hintPositions.length,
+      },
+    });
+  }
+  return emitted;
+}
+
+function scheduleHint(room) {
+  const gameState = room.game;
+  if (!gameState || gameState.phase !== 'drawing' || !gameState.endsAt) return;
+  if (gameState.hintTimerId) {
+    clearTimeout(gameState.hintTimerId);
+    gameState.hintTimerId = null;
+  }
+  if (gameState.hintsRevealed >= gameState.hintPositions.length) return;
+
+  const totalMs = gameState.roundSeconds * 1000;
+  const thresholdMs = totalMs * HINT_THRESHOLDS[gameState.hintsRevealed];
+  const elapsed = totalMs - (gameState.endsAt - Date.now());
+  const delay = Math.max(0, thresholdMs - elapsed);
+  const roundToken = gameState.roundIndex;
+
+  gameState.hintTimerId = setTimeout(() => {
+    gameState.hintTimerId = null;
+    // Pojistka: nápověda se nesmí zobrazit v jiném kole ani po skončení kola.
+    if (room.phase !== 'playing' || gameState.phase !== 'drawing' || gameState.roundIndex !== roundToken) {
+      return;
+    }
+    syncHints(room);
+    scheduleHint(room);
+  }, delay);
 }
 
 function computeRanking(room) {
@@ -87,6 +180,9 @@ function beginGame(room) {
     endsAt: null,
     timerId: null,
     revealTimerId: null,
+    hintPositions: [],
+    hintsRevealed: 0,
+    hintTimerId: null,
     lastWord: null,
     lastReason: null,
   };
@@ -113,10 +209,13 @@ function startRound(room) {
   gameState.word = pickWord(gameState);
   gameState.normalizedWord = normalize(gameState.word);
   gameState.guessed = new Set();
+  gameState.hintPositions = chooseHintPositions(gameState.word);
+  gameState.hintsRevealed = 0;
   gameState.phase = 'drawing';
   gameState.lastWord = null;
   gameState.lastReason = null;
   gameState.endsAt = Date.now() + gameState.roundSeconds * 1000;
+  scheduleHint(room);
   gameState.timerId = setInterval(() => tick(room), 1000);
 
   events.emit('word', {
@@ -133,9 +232,9 @@ function tick(room) {
   const gameState = room.game;
   if (!gameState || room.phase !== 'playing' || gameState.phase !== 'drawing') return;
 
-  const remaining = Math.max(0, Math.ceil((gameState.endsAt - Date.now()) / 1000));
-  if (remaining <= 0) endRound(room, 'Čas vypršel.');
-  else emitUpdate(room);
+  // Běžný tik pouze kontroluje konec kola. Celý stav se neposílá; klient
+  // dopočítává zbývající čas z endsAt a server zůstává autoritou ukončení.
+  if (gameState.endsAt - Date.now() <= 0) endRound(room, 'Čas vypršel.');
 }
 
 function endRound(room, reason) {
@@ -270,14 +369,23 @@ function buildView(room) {
   const gameState = room.game;
   if (!gameState || room.phase === 'waiting') return null;
 
+  const now = Date.now();
+  const revealed = gameState.phase === 'drawing'
+    ? Math.min(dueHints(gameState, now), (gameState.hintPositions || []).length)
+    : 0;
+
   return {
     round: gameState.totalRounds ? gameState.roundIndex + 1 : 0,
     totalRounds: gameState.totalRounds,
     roundSeconds: gameState.roundSeconds || ROUND_SECONDS_DEFAULT,
     phase: gameState.phase,
     drawerId: gameState.drawerId,
-    timeLeft: gameState.endsAt ? Math.max(0, Math.ceil((gameState.endsAt - Date.now()) / 1000)) : 0,
-    hint: gameState.phase === 'drawing' ? buildHint(gameState.word) : '',
+    timeLeft: gameState.endsAt ? Math.max(0, Math.ceil((gameState.endsAt - now) / 1000)) : 0,
+    endsAt: gameState.endsAt,
+    serverNow: now,
+    hint: gameState.phase === 'drawing'
+      ? buildHint(gameState.word, gameState.hintPositions, revealed)
+      : '',
     lastWord: gameState.lastWord,
     lastReason: gameState.lastReason,
     guessedCount: gameState.guessed.size,
@@ -297,4 +405,6 @@ module.exports = {
   resetToLobby,
   cleanup,
   buildView,
+  syncHints,
+  chooseHintPositions,
 };

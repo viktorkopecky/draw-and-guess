@@ -27,6 +27,7 @@ export function setupCanvas(socket) {
   let lastEmitAt = 0;
   let lastStrokeId = null;
   let lastPoint = null;
+  let lastUpdateKey = '';
 
   function setStatus(text) {
     statusEl.textContent = text;
@@ -113,10 +114,15 @@ export function setupCanvas(socket) {
     pending = [];
     eraseActive = false;
     updateEraserButton();
+    lastUpdateKey = '';
     clear();
   }
 
   function update(next) {
+    const nextKey = `${next.active}|${next.canDraw}|${next.round}|${next.drawerName}`;
+    if (nextKey === lastUpdateKey) return;
+    lastUpdateKey = nextKey;
+
     if (!next.active && activePointerId !== null) {
       activePointerId = null;
       pending = [];

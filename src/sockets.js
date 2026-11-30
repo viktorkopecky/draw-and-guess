@@ -31,6 +31,9 @@ function registerSocketHandlers(io) {
   game.events.on('message', ({ room, payload }) => {
     io.to(room.code).emit('game:message', payload);
   });
+  game.events.on('hint', ({ room, payload }) => {
+    io.to(room.code).emit('game:hint', payload);
+  });
   game.events.on('roundEnd', ({ room, payload }) => {
     drawing.stopRound(room, payload.round);
     io.to(room.code).emit('draw:clear', { round: payload.round });

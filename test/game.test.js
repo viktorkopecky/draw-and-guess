@@ -52,6 +52,146 @@ test('začátek hry: pořadí, slovo jen kreslíři, ostatní vidí masku', (t) 
   });
 });
 
+test('nápovědy: maska se odhalí po první a druhé třetině času kola', (t) => {
+  const room = makeRoom(['Alfa', 'Beta', 'Gamma'], { roundSeconds: 60, roundsPerPlayer: 1 });
+  t.after(() => game.cleanup(room));
+  game.beginGame(room);
+
+  const gameState = room.game;
+  gameState.word = 'JABLKO';
+  gameState.normalizedWord = 'jablko';
+  gameState.hintPositions = [2, 1];
+  gameState.hintsRevealed = 0;
+  gameState.endsAt = Date.now() + 60_000;
+
+  assert.equal(game.buildView(room).hint, '______');
+
+  gameState.endsAt = Date.now() + 40_000;
+  assert.equal(game.buildView(room).hint, '__B___');
+
+  gameState.endsAt = Date.now() + 20_000;
+  assert.equal(game.buildView(room).hint, '_AB___');
+});
+
+test('nápovědy: server pošle jen masku a nikdy celé slovo', (t) => {
+  const room = makeRoom(['Alfa', 'Beta'], { roundSeconds: 60, roundsPerPlayer: 1 });
+  t.after(() => game.cleanup(room));
+  const hints = [];
+  game.events.on('hint', ({ payload }) => hints.push(payload));
+  game.beginGame(room);
+
+  const gameState = room.game;
+  gameState.word = 'JABLKO';
+  gameState.normalizedWord = 'jablko';
+  gameState.hintPositions = [2, 1];
+  gameState.hintsRevealed = 0;
+  gameState.endsAt = Date.now() - 1;
+
+  assert.equal(game.syncHints(room), 2);
+  assert.equal(hints.length, 2);
+  assert.deepEqual(hints.map((hint) => hint.hint), ['__B___', '_AB___']);
+  assert.deepEqual(hints.map((hint) => hint.revealed), [1, 2]);
+  for (const hint of hints) {
+    assert.ok(!Object.hasOwn(hint, 'word'));
+    assert.ok(hint.hint.includes('_'));
+    assert.notEqual(hint.hint, gameState.word);
+  }
+});
+
+test('nápovědy: pozice jsou náhodné, unikátní a vždy zůstane skryté písmeno', () => {
+  const variants = new Set();
+  for (let i = 0; i < 60; i += 1) {
+    const positions = game.chooseHintPositions('JABLKO');
+    assert.ok(positions.length >= 1 && positions.length <= 2);
+    assert.equal(new Set(positions).size, positions.length);
+    for (const index of positions) assert.ok(index >= 0 && index < 6);
+    variants.add(positions.join(','));
+  }
+  assert.ok(variants.size > 1, 'náhodný výběr má dát různé pozice');
+
+  assert.equal(game.chooseHintPositions('A').length, 0);
+  assert.ok(game.chooseHintPositions('LOĎ').length <= 2);
+  assert.ok(game.chooseHintPositions('A B').every((index) => index !== 1));
+});
+
+test('nápovědy respektují délku kola a zachovají mezery i jiné znaky', (t) => {
+  for (const roundSeconds of [30, 45, 120]) {
+    const room = makeRoom(['Alfa', 'Beta'], { roundSeconds, roundsPerPlayer: 1 });
+    t.after(() => game.cleanup(room));
+    game.beginGame(room);
+    const gameState = room.game;
+    gameState.word = 'A B';
+    gameState.normalizedWord = 'ab';
+    gameState.hintPositions = [0];
+    gameState.hintsRevealed = 0;
+
+    const totalMs = roundSeconds * 1000;
+    gameState.endsAt = Date.now() + totalMs;
+    assert.equal(game.buildView(room).hint, '_ _');
+
+    gameState.endsAt = Date.now() + (totalMs * 2) / 3;
+    assert.equal(game.buildView(room).hint, 'A _');
+
+    // Druhá nápověda se nekoná, protože by odhalila celé slovo.
+    gameState.endsAt = Date.now() + totalMs / 3;
+    assert.equal(game.buildView(room).hint, 'A _');
+  }
+});
+
+test('nápovědy se zruší při předčasném konci kola', (t) => {
+  const room = makeRoom(['Alfa', 'Beta', 'Gamma'], { roundSeconds: 90, roundsPerPlayer: 1 });
+  t.after(() => game.cleanup(room));
+  const hints = [];
+  game.events.on('hint', ({ payload }) => hints.push(payload));
+  game.beginGame(room);
+
+  const gameState = room.game;
+  assert.ok(gameState.hintTimerId);
+  const word = gameState.word;
+  game.handleGuess(room, 'p1', word);
+  game.handleGuess(room, 'p2', word);
+
+  assert.equal(gameState.phase, 'reveal');
+  assert.equal(gameState.hintTimerId, null);
+  assert.equal(game.syncHints(room), 0);
+  assert.equal(hints.length, 0);
+});
+
+test('nápovědy se v dalším kole vynulují a použije se nové slovo', (t) => {
+  const room = makeRoom(['Alfa', 'Beta', 'Gamma'], { roundSeconds: 30, roundsPerPlayer: 1 });
+  t.after(() => game.cleanup(room));
+  game.beginGame(room);
+
+  const gameState = room.game;
+  const firstWord = gameState.word;
+  gameState.endsAt = Date.now() - 1;
+  game.syncHints(room);
+  assert.ok(gameState.hintsRevealed > 0);
+
+  game.tick(room);
+  game.advanceAfterReveal(room);
+
+  assert.equal(gameState.roundIndex, 1);
+  assert.equal(gameState.hintsRevealed, 0);
+  assert.notEqual(gameState.word, firstWord);
+  assert.ok(gameState.hintTimerId);
+  const expected = Array.from(gameState.word, (char) => (/[\p{L}]/u.test(char) ? '_' : char)).join('');
+  assert.equal(game.buildView(room).hint, expected);
+});
+
+test('nápovědy nikdy neodhalí všechna písmena před koncem kola', (t) => {
+  const room = makeRoom(['Alfa', 'Beta'], { roundSeconds: 30, roundsPerPlayer: 1 });
+  t.after(() => game.cleanup(room));
+  game.beginGame(room);
+
+  room.game.endsAt = Date.now() - 1;
+  const view = game.buildView(room);
+
+  assert.ok(view.hint.includes('_'));
+  assert.notEqual(view.hint, room.game.word);
+  assert.ok(!Object.hasOwn(view, 'word'));
+});
+
 test('bodování: 2 body hádajícímu, 1 kreslíři, bez duplicit', (t) => {
   const room = makeRoom(['Alfa', 'Beta', 'Gamma']);
   t.after(() => game.cleanup(room));
@@ -108,6 +248,28 @@ test('vypršení času odhalí slovo', (t) => {
   assert.equal(room.game.phase, 'reveal');
   assert.equal(room.game.lastWord, word);
   assert.equal(room.game.timerId, null);
+  assert.equal(room.game.hintTimerId, null);
+});
+
+test('běžný tik časovače neposílá celý stav, jen ukončí kolo po vypršení', (t) => {
+  const room = makeRoom(['Alfa', 'Beta']);
+  t.after(() => game.cleanup(room));
+  game.beginGame(room);
+
+  let updates = 0;
+  game.events.on('update', () => { updates += 1; });
+
+  const view = game.buildView(room);
+  assert.equal(view.endsAt, room.game.endsAt);
+  assert.ok(Number.isFinite(view.serverNow));
+
+  game.tick(room);
+  assert.equal(updates, 0);
+
+  room.game.endsAt = Date.now() - 1;
+  game.tick(room);
+  assert.equal(updates, 1);
+  assert.equal(room.game.phase, 'reveal');
 });
 
 test('odpojení kreslíře přeskočí jeho kolo', (t) => {
@@ -122,6 +284,8 @@ test('odpojení kreslíře přeskočí jeho kolo', (t) => {
   assert.equal(room.game.drawerId, 'p1');
   assert.equal(room.game.phase, 'drawing');
   assert.equal(room.game.totalRounds, 3);
+  assert.equal(room.game.hintsRevealed, 0);
+  assert.ok(room.game.hintTimerId);
 });
 
 test('pokles pod dva hráče ukončí hru a vyčistí časovače', (t) => {
@@ -140,6 +304,7 @@ test('pokles pod dva hráče ukončí hru a vyčistí časovače', (t) => {
   assert.equal(aborted, true);
   assert.equal(room.game.timerId, null);
   assert.equal(room.game.revealTimerId, null);
+  assert.equal(room.game.hintTimerId, null);
 });
 
 test('každý hráč kreslí jednou a po všech kolech je výsledné pořadí', (t) => {

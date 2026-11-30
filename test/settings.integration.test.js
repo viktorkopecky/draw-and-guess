@@ -102,13 +102,19 @@ test('nastavení místnosti: synchronizace, oprávnění, uzamčení a časovač
   assert.equal(playing.game.totalRounds, 6);
   assert.equal(playing.game.roundSeconds, 90);
   assert.ok(playing.game.timeLeft > 85 && playing.game.timeLeft <= 90, `timeLeft=${playing.game.timeLeft}`);
+  assert.ok(Number.isFinite(playing.game.endsAt));
+  assert.ok(Number.isFinite(playing.game.serverNow));
 
   // Po startu už nastavení měnit nelze.
   const locked = waitFor(host, 'room:error');
   host.emit('room:settings', { roundSeconds: 30, roundsPerPlayer: 1 });
   assert.match((await locked).message, /čekárně/);
 
-  const nextTick = await waitFor(host, 'room:state', (state) => state.game && state.game.timeLeft < 90);
-  assert.deepEqual(nextTick.settings, { roundSeconds: 90, roundsPerPlayer: 3 });
-  assert.equal(nextTick.game.totalRounds, 6);
+  // Běžný tik časovače nesmí posílat celý stav místnosti každou sekundu.
+  let periodicStates = 0;
+  const countState = () => { periodicStates += 1; };
+  host.on('room:state', countState);
+  await delay(1200);
+  host.off('room:state', countState);
+  assert.equal(periodicStates, 0);
 });
