@@ -26,6 +26,20 @@ function makeRoom(names, settings = { roundSeconds: 60, roundsPerPlayer: 1 }) {
   };
 }
 
+function playWholeGame(room) {
+  game.beginGame(room);
+  while (room.phase === 'playing') {
+    if (room.game.phase === 'reveal') {
+      game.advanceAfterReveal(room);
+      continue;
+    }
+    const word = room.game.word;
+    for (const id of room.players.keys()) {
+      if (id !== room.game.drawerId) game.handleGuess(room, id, word);
+    }
+  }
+}
+
 test('začátek hry: pořadí, slovo jen kreslíři, ostatní vidí masku', (t) => {
   const room = makeRoom(['Alfa', 'Beta', 'Gamma']);
   t.after(() => game.cleanup(room));
@@ -351,6 +365,38 @@ test('dvě kola na hráče: každý hráč kreslí dvakrát za sebou v opakovan�
   assert.equal(room.phase, 'ended');
   const scores = game.buildView(room).ranking.map((player) => player.score);
   assert.deepEqual(scores, [12, 12, 12]);
+});
+
+test('nová hra ve stejné místnosti vynuluje skóre, ostatní místnosti nechá být', (t) => {
+  const roomA = makeRoom(['Alfa', 'Beta', 'Gamma']);
+  const roomB = makeRoom(['Delta', 'Epsilon', 'Zeta']);
+  t.after(() => {
+    game.cleanup(roomA);
+    game.cleanup(roomB);
+  });
+
+  playWholeGame(roomA);
+  playWholeGame(roomB);
+  assert.deepEqual(game.buildView(roomA).ranking.map((player) => player.score), [6, 6, 6]);
+  assert.deepEqual(game.buildView(roomB).ranking.map((player) => player.score), [6, 6, 6]);
+
+  // Výsledky předchozí hry zůstávají dostupné i po návratu do čekárny.
+  game.resetToLobby(roomA);
+  assert.deepEqual(Array.from(roomA.players.values(), (player) => player.score), [6, 6, 6]);
+  assert.deepEqual(Array.from(roomB.players.values(), (player) => player.score), [6, 6, 6]);
+
+  // Teprve zahájení nové hry v místnosti A skóre vynuluje.
+  game.beginGame(roomA);
+  assert.deepEqual(Array.from(roomA.players.values(), (player) => player.score), [0, 0, 0]);
+  assert.deepEqual(game.buildView(roomA).ranking.map((player) => player.score), [0, 0, 0]);
+  assert.deepEqual(Array.from(roomB.players.values(), (player) => player.score), [6, 6, 6]);
+
+  // Bodování nové hry navazuje od nuly.
+  const word = roomA.game.word;
+  const guesserId = Array.from(roomA.players.keys()).find((id) => id !== roomA.game.drawerId);
+  game.handleGuess(roomA, guesserId, word);
+  assert.equal(roomA.players.get(guesserId).score, 2);
+  assert.equal(roomA.players.get(roomA.game.drawerId).score, 1);
 });
 
 test('počet kol odpovídá hráčům a nastavení, i když je jiné než výchozí', (t) => {

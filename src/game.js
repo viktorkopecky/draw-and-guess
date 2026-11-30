@@ -162,7 +162,12 @@ function beginGame(room) {
   const order = Array.from({ length: roundsPerPlayer }, () => playerIds).flat();
   room.phase = 'playing';
   room.endReason = null;
-  for (const player of room.players.values()) player.ready = false;
+  for (const player of room.players.values()) {
+    player.ready = false;
+    // Skóre je lokální pro aktuální hru v místnosti; výsledky staré hry
+    // zůstávají zachované až do tohoto bodu.
+    player.score = 0;
+  }
 
   room.game = {
     order,
