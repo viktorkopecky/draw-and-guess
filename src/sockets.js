@@ -9,6 +9,7 @@ const {
   getRoomBySocket,
   joinRoom,
   setPlayerReady,
+  updateSettings,
   startGame,
   returnToLobby,
   removePlayer,
@@ -110,6 +111,14 @@ function registerSocketHandlers(io) {
       const room = getRoomBySocket(socket.id);
       if (!room) return fail('Nejprve se připoj k místnosti.');
       const result = setPlayerReady(room, socket.id, ready);
+      if (result.error) return fail(result.error);
+      broadcast(room);
+    });
+
+    socket.on('room:settings', (payload) => {
+      const room = getRoomBySocket(socket.id);
+      if (!room) return fail('Nejprve se připoj k místnosti.');
+      const result = updateSettings(room, socket.id, payload);
       if (result.error) return fail(result.error);
       broadcast(room);
     });

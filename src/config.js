@@ -9,9 +9,15 @@ module.exports = {
   ROOM_CODE_LENGTH: 6,
   MAX_NAME_LENGTH: 16,
 
-  ROUND_SECONDS: 60,
+  // Nastavení hry: zakladatel volí délku kola a počet kol na hráče.
+  ROUND_SECONDS_MIN: 30,
+  ROUND_SECONDS_MAX: 180,
+  ROUND_SECONDS_STEP: 15,
+  ROUND_SECONDS_DEFAULT: 60,
+  ROUNDS_PER_PLAYER_MIN: 1,
+  ROUNDS_PER_PLAYER_MAX: 5,
+  ROUNDS_PER_PLAYER_DEFAULT: 2,
   REVEAL_SECONDS: 5,
-  ROUNDS_PER_PLAYER: 1,
   MAX_GUESS_LENGTH: 100,
 
   // Kreslení: štětec i souřadnice jsou normalizované vůči velikosti canvasu.

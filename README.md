@@ -27,11 +27,14 @@ Signály `SIGTERM`/`SIGINT` jsou předávány přímo Node procesu. Healthcheck 
 ## Jak hrát
 
 1. Zadejte přezdívku a vytvořte místnost, nebo se připojte šestimístným kódem.
-2. V čekárně se všichni označí jako připravení; zakladatel spustí hru.
-3. Kreslící hráč vidí slovo a nástroje (barva, tloušťka, guma, vymazání). Ostatní
+2. V čekárně zakladatel nastaví délku kola (30–180 s, výchozí 60 s) a počet kol
+   na hráče (1–5, výchozí 2). Ostatní vidí zvolené hodnoty a změny se jim ihned
+   synchronizují. Po startu se nastavení uzamkne.
+3. Všichni se označí jako připravení; zakladatel spustí hru.
+4. Kreslící hráč vidí slovo a nástroje (barva, tloušťka, guma, vymazání). Ostatní
    vidí počet písmen a kresbu v reálném čase a tipují do chatu.
-4. Hraje se jedno kolo za hráče. Uhádnuvší dostává 2 body, kreslíř 1 bod.
-5. Po posledním kole se zobrazí výsledky a zakladatel může připravit novou hru.
+5. Každý hráč kreslí zvolený počet kol. Uhádnuvší dostává 2 body, kreslíř 1 bod.
+6. Po posledním kole se zobrazí výsledky a zakladatel může připravit novou hru.
 
 ## Health endpointy
 
@@ -43,9 +46,9 @@ Oba vracejí `200` s JSON odpovědí.
 ## Struktura
 
 - `server.js` – HTTP server, Express a Socket.IO
-- `src/` – místnosti, herní logika, validace, kreslení, healthcheck
+- `src/` – místnosti, herní logika, nastavení hry, validace, kreslení, healthcheck
 - `public/` – HTML, CSS a vanilla JavaScript (lobby, místnost, canvas)
-- `test/` – jednotkové a integrační testy včetně synchronizace tří hráčů
+- `test/` – jednotkové a integrační testy (synchronizace hráčů i nastavení místnosti)
 
 Stav místností je pouze v paměti jednoho procesu. Při restartu se hry ztratí
 a pro správný provoz je třeba jedna instance (žádné sdílení stavu mezi procesy).

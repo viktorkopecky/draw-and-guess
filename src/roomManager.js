@@ -1,7 +1,19 @@
 'use strict';
 
 const { randomInt } = require('node:crypto');
-const { MIN_PLAYERS, MAX_PLAYERS, ROOM_CODE_LENGTH } = require('./config');
+const {
+  MIN_PLAYERS,
+  MAX_PLAYERS,
+  ROOM_CODE_LENGTH,
+  ROUND_SECONDS_MIN,
+  ROUND_SECONDS_MAX,
+  ROUND_SECONDS_STEP,
+  ROUND_SECONDS_DEFAULT,
+  ROUNDS_PER_PLAYER_MIN,
+  ROUNDS_PER_PLAYER_MAX,
+  ROUNDS_PER_PLAYER_DEFAULT,
+} = require('./config');
+const { normalizeRoundSeconds, normalizeRoundsPerPlayer } = require('./validation');
 const game = require('./game');
 
 // Bez znaků, které se snadno pletou (0/O, 1/I).
@@ -23,6 +35,17 @@ function makePlayer(socketId, name) {
   return { id: socketId, name, ready: false, joinedAt: Date.now(), score: 0 };
 }
 
+function defaultSettings() {
+  return {
+    roundSeconds: ROUND_SECONDS_DEFAULT,
+    roundsPerPlayer: ROUNDS_PER_PLAYER_DEFAULT,
+  };
+}
+
+function getSettings(room) {
+  return room.settings || defaultSettings();
+}
+
 function createRoom(name, socketId) {
   const room = {
     code: generateCode(),
@@ -30,11 +53,47 @@ function createRoom(name, socketId) {
     phase: 'waiting',
     endReason: null,
     players: new Map([[socketId, makePlayer(socketId, name)]]),
+    settings: defaultSettings(),
     createdAt: Date.now(),
     game: null,
   };
   rooms.set(room.code, room);
   return room;
+}
+
+// Nastavení smí měnit jen zakladatel a jen před zahájením hry.
+function updateSettings(room, socketId, patch) {
+  if (room.phase !== 'waiting') {
+    return { error: 'Nastavení lze měnit jen v čekárně před zahájením hry.' };
+  }
+  if (room.hostId !== socketId) {
+    return { error: 'Nastavení může měnit pouze zakladatel místnosti.' };
+  }
+
+  const current = getSettings(room);
+  const changes = patch && typeof patch === 'object' && !Array.isArray(patch) ? patch : {};
+  let roundSeconds = current.roundSeconds;
+  let roundsPerPlayer = current.roundsPerPlayer;
+
+  if (changes.roundSeconds !== undefined) {
+    roundSeconds = normalizeRoundSeconds(changes.roundSeconds);
+    if (roundSeconds === null) {
+      return {
+        error: `Délka kola musí být celé číslo ${ROUND_SECONDS_MIN}–${ROUND_SECONDS_MAX} s po ${ROUND_SECONDS_STEP} s.`,
+      };
+    }
+  }
+  if (changes.roundsPerPlayer !== undefined) {
+    roundsPerPlayer = normalizeRoundsPerPlayer(changes.roundsPerPlayer);
+    if (roundsPerPlayer === null) {
+      return {
+        error: `Počet kol na hráče musí být celé číslo ${ROUNDS_PER_PLAYER_MIN}–${ROUNDS_PER_PLAYER_MAX}.`,
+      };
+    }
+  }
+
+  room.settings = { roundSeconds, roundsPerPlayer };
+  return { room };
 }
 
 function getRoom(code) {
@@ -129,6 +188,7 @@ function buildPublicState(room) {
     score: player.score || 0,
   }));
   const ready = players.filter((player) => player.ready).length;
+  const settings = getSettings(room);
 
   return {
     code: room.code,
@@ -141,6 +201,12 @@ function buildPublicState(room) {
     minPlayers: MIN_PLAYERS,
     maxPlayers: MAX_PLAYERS,
     canStart: room.phase === 'waiting' && ready >= MIN_PLAYERS,
+    settings: {
+      roundSeconds: settings.roundSeconds,
+      roundsPerPlayer: settings.roundsPerPlayer,
+    },
+    settingsEditable: room.phase === 'waiting',
+    totalRounds: players.length * settings.roundsPerPlayer,
     game: game.buildView(room),
   };
 }
@@ -151,6 +217,7 @@ module.exports = {
   getRoomBySocket,
   joinRoom,
   setPlayerReady,
+  updateSettings,
   startGame,
   returnToLobby,
   endGame,

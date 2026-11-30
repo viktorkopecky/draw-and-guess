@@ -2,7 +2,12 @@
 
 const { EventEmitter } = require('node:events');
 const { randomInt } = require('node:crypto');
-const { MIN_PLAYERS, ROUND_SECONDS, REVEAL_SECONDS, ROUNDS_PER_PLAYER } = require('./config');
+const {
+  MIN_PLAYERS,
+  REVEAL_SECONDS,
+  ROUND_SECONDS_DEFAULT,
+  ROUNDS_PER_PLAYER_DEFAULT,
+} = require('./config');
 const WORDS = require('./words');
 
 const events = new EventEmitter();
@@ -56,14 +61,21 @@ function pickWord(gameState) {
 }
 
 function beginGame(room) {
-  const order = Array.from(room.players.keys());
+  const settings = room.settings || {};
+  const roundSeconds = settings.roundSeconds || ROUND_SECONDS_DEFAULT;
+  const roundsPerPlayer = settings.roundsPerPlayer || ROUNDS_PER_PLAYER_DEFAULT;
+  const playerIds = Array.from(room.players.keys());
+  // Pořadí kreslících se opakuje, aby každý hráč kreslil přesně roundsPerPlayer krát.
+  const order = Array.from({ length: roundsPerPlayer }, () => playerIds).flat();
   room.phase = 'playing';
   room.endReason = null;
   for (const player of room.players.values()) player.ready = false;
 
   room.game = {
     order,
-    totalRounds: order.length * ROUNDS_PER_PLAYER,
+    roundSeconds,
+    roundsPerPlayer,
+    totalRounds: order.length,
     roundIndex: 0,
     phase: 'idle',
     drawerId: null,
@@ -104,7 +116,7 @@ function startRound(room) {
   gameState.phase = 'drawing';
   gameState.lastWord = null;
   gameState.lastReason = null;
-  gameState.endsAt = Date.now() + ROUND_SECONDS * 1000;
+  gameState.endsAt = Date.now() + gameState.roundSeconds * 1000;
   gameState.timerId = setInterval(() => tick(room), 1000);
 
   events.emit('word', {
@@ -261,6 +273,7 @@ function buildView(room) {
   return {
     round: gameState.totalRounds ? gameState.roundIndex + 1 : 0,
     totalRounds: gameState.totalRounds,
+    roundSeconds: gameState.roundSeconds || ROUND_SECONDS_DEFAULT,
     phase: gameState.phase,
     drawerId: gameState.drawerId,
     timeLeft: gameState.endsAt ? Math.max(0, Math.ceil((gameState.endsAt - Date.now()) / 1000)) : 0,

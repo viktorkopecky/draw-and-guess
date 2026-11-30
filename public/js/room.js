@@ -12,6 +12,10 @@ export function setupRoom(socket) {
   const statusEl = document.getElementById('room-status');
   const countEl = document.getElementById('player-count');
   const listEl = document.getElementById('player-list');
+  const roundSecondsSelect = document.getElementById('round-seconds-select');
+  const roundsPerPlayerSelect = document.getElementById('rounds-per-player-select');
+  const settingsNoteEl = document.getElementById('settings-note');
+  const settingsBadgeEl = document.getElementById('settings-badge');
   const gamePlayerListEl = document.getElementById('game-player-list');
   const messageEl = document.getElementById('room-message');
   const errorEl = document.getElementById('room-error');
@@ -166,8 +170,24 @@ export function setupRoom(socket) {
     resultWinnerEl.textContent = winner ? `Vítěz: ${winner.name} — ${winner.score} b` : '';
   }
 
+  function renderSettings() {
+    if (!state.settings) return;
+    const isHost = state.hostId === myId;
+    const editable = state.settingsEditable === true && isHost;
+    roundSecondsSelect.value = String(state.settings.roundSeconds);
+    roundsPerPlayerSelect.value = String(state.settings.roundsPerPlayer);
+    roundSecondsSelect.disabled = !editable;
+    roundsPerPlayerSelect.disabled = !editable;
+    const totalRounds = state.totalRounds || state.playerCount * state.settings.roundsPerPlayer;
+    settingsNoteEl.textContent = `${state.settings.roundSeconds} s na kolo · ${state.settings.roundsPerPlayer}× na hráče · celkem ${totalRounds} kol`;
+    if (settingsBadgeEl) {
+      settingsBadgeEl.textContent = editable ? 'Můžeš upravit' : 'Jen zakladatel';
+    }
+  }
+
   function renderWaiting() {
     countEl.textContent = `(${state.playerCount}/${state.maxPlayers})`;
+    renderSettings();
     listEl.replaceChildren(...state.players.map(renderWaitingPlayer));
     readyBtn.textContent = state.players.some((player) => player.id === myId && player.ready)
       ? 'Zrušit připravenost'
@@ -275,6 +295,18 @@ export function setupRoom(socket) {
     errorEl.textContent = '';
     socket.emit('game:start');
   });
+
+  function commitSettings() {
+    if (!state || state.settingsEditable !== true || state.hostId !== myId) return;
+    const roundSeconds = Number(roundSecondsSelect.value);
+    const roundsPerPlayer = Number(roundsPerPlayerSelect.value);
+    if (!Number.isSafeInteger(roundSeconds) || !Number.isSafeInteger(roundsPerPlayer)) return;
+    errorEl.textContent = '';
+    socket.emit('room:settings', { roundSeconds, roundsPerPlayer });
+  }
+
+  roundSecondsSelect.addEventListener('change', commitSettings);
+  roundsPerPlayerSelect.addEventListener('change', commitSettings);
 
   lobbyBtn.addEventListener('click', () => {
     errorEl.textContent = '';

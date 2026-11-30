@@ -8,7 +8,7 @@ beforeEach(() => {
   game.events.removeAllListeners();
 });
 
-function makeRoom(names) {
+function makeRoom(names, settings = { roundSeconds: 60, roundsPerPlayer: 1 }) {
   const players = new Map();
   names.forEach((name, index) => {
     const id = `p${index}`;
@@ -20,6 +20,7 @@ function makeRoom(names) {
     phase: 'waiting',
     endReason: null,
     players,
+    settings,
     createdAt: Date.now(),
     game: null,
   };
@@ -162,6 +163,40 @@ test('každý hráč kreslí jednou a po všech kolech je výsledné pořadí', 
   const view = game.buildView(room);
   assert.equal(view.ranking.length, 3);
   assert.deepEqual(view.ranking.map((player) => player.score), [6, 6, 6]);
+});
+
+test('dvě kola na hráče: každý hráč kreslí dvakrát za sebou v opakovaném pořadí', (t) => {
+  const room = makeRoom(['Alfa', 'Beta', 'Gamma'], { roundSeconds: 60, roundsPerPlayer: 2 });
+  t.after(() => game.cleanup(room));
+  game.beginGame(room);
+
+  assert.equal(room.game.totalRounds, 6);
+  const drawers = [];
+  for (let round = 0; round < room.game.totalRounds; round += 1) {
+    drawers.push(room.game.drawerId);
+    const word = room.game.word;
+    for (const id of room.players.keys()) {
+      if (id !== room.game.drawerId) game.handleGuess(room, id, word);
+    }
+    assert.equal(room.game.phase, 'reveal');
+    game.advanceAfterReveal(room);
+  }
+
+  assert.deepEqual(drawers, ['p0', 'p1', 'p2', 'p0', 'p1', 'p2']);
+  assert.equal(room.phase, 'ended');
+  const scores = game.buildView(room).ranking.map((player) => player.score);
+  assert.deepEqual(scores, [12, 12, 12]);
+});
+
+test('počet kol odpovídá hráčům a nastavení, i když je jiné než výchozí', (t) => {
+  const room = makeRoom(['Alfa', 'Beta', 'Gamma'], { roundSeconds: 120, roundsPerPlayer: 4 });
+  t.after(() => game.cleanup(room));
+  game.beginGame(room);
+
+  assert.equal(room.game.totalRounds, 12);
+  assert.equal(room.game.roundSeconds, 120);
+  const remaining = room.game.endsAt - Date.now();
+  assert.ok(remaining > 118_000 && remaining <= 120_000);
 });
 
 test('slovník obsahuje dostatek unikátních českých slov', () => {

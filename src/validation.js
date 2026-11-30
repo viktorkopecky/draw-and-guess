@@ -3,6 +3,11 @@
 const {
   MAX_NAME_LENGTH,
   ROOM_CODE_LENGTH,
+  ROUND_SECONDS_MIN,
+  ROUND_SECONDS_MAX,
+  ROUND_SECONDS_STEP,
+  ROUNDS_PER_PLAYER_MIN,
+  ROUNDS_PER_PLAYER_MAX,
   DRAW_MAX_POINTS_PER_BATCH,
   DRAW_MIN_WIDTH,
   DRAW_MAX_WIDTH,
@@ -26,6 +31,18 @@ function normalizeCode(value) {
 
 function isRoundNumber(value) {
   return Number.isSafeInteger(value) && value >= 1;
+}
+
+function normalizeRoundSeconds(value) {
+  if (!Number.isSafeInteger(value)) return null;
+  if (value < ROUND_SECONDS_MIN || value > ROUND_SECONDS_MAX) return null;
+  if ((value - ROUND_SECONDS_MIN) % ROUND_SECONDS_STEP !== 0) return null;
+  return value;
+}
+
+function normalizeRoundsPerPlayer(value) {
+  if (!Number.isSafeInteger(value)) return null;
+  return value >= ROUNDS_PER_PLAYER_MIN && value <= ROUNDS_PER_PLAYER_MAX ? value : null;
 }
 
 function normalizeColor(value) {
@@ -75,6 +92,8 @@ module.exports = {
   normalizeName,
   normalizeCode,
   isRoundNumber,
+  normalizeRoundSeconds,
+  normalizeRoundsPerPlayer,
   normalizeColor,
   normalizeWidth,
   normalizePoint,

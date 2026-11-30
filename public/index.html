@@ -245,15 +245,54 @@
                 <button id="start-button" class="button hidden" type="button">Spustit hru</button>
               </div>
             </div>
-            <aside class="inset waiting-aside">
-              <div class="section-head">
-                <h3>
-                  <svg class="icon" aria-hidden="true"><use href="#i-users"></use></svg>
-                  Hráči <span id="player-count" class="muted"></span>
-                </h3>
-              </div>
-              <ul id="player-list" class="player-list"></ul>
-            </aside>
+            <div class="waiting-side">
+              <section class="inset settings-card">
+                <div class="section-head">
+                  <h3>
+                    <svg class="icon" aria-hidden="true"><use href="#i-star"></use></svg>
+                    Nastavení hry
+                  </h3>
+                  <span id="settings-badge" class="settings-badge">Jen zakladatel</span>
+                </div>
+                <div class="setting-field">
+                  <label class="setting-label" for="round-seconds-select">Délka kola</label>
+                  <select id="round-seconds-select" class="setting-select" disabled>
+                    <option value="30">30 s</option>
+                    <option value="45">45 s</option>
+                    <option value="60">60 s</option>
+                    <option value="75">75 s</option>
+                    <option value="90">90 s</option>
+                    <option value="105">105 s</option>
+                    <option value="120">120 s</option>
+                    <option value="135">135 s</option>
+                    <option value="150">150 s</option>
+                    <option value="165">165 s</option>
+                    <option value="180">180 s</option>
+                  </select>
+                </div>
+                <div class="setting-field">
+                  <label class="setting-label" for="rounds-per-player-select">Kol na hráče</label>
+                  <select id="rounds-per-player-select" class="setting-select" disabled>
+                    <option value="1">1 kolo</option>
+                    <option value="2">2 kola</option>
+                    <option value="3">3 kola</option>
+                    <option value="4">4 kola</option>
+                    <option value="5">5 kol</option>
+                  </select>
+                </div>
+                <p id="settings-note" class="note settings-note"></p>
+              </section>
+
+              <aside class="inset waiting-aside">
+                <div class="section-head">
+                  <h3>
+                    <svg class="icon" aria-hidden="true"><use href="#i-users"></use></svg>
+                    Hráči <span id="player-count" class="muted"></span>
+                  </h3>
+                </div>
+                <ul id="player-list" class="player-list"></ul>
+              </aside>
+            </div>
           </section>
 
           <section id="game-panel" class="game-panel hidden">

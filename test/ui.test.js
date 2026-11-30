@@ -107,7 +107,11 @@ function waitingState(readyCount = 0) {
   return {
     code: 'ABC123', hostId: 'p0', phase: 'waiting', endReason: null,
     players, playerCount: 2, readyCount, minPlayers: 2, maxPlayers: 6,
-    canStart: readyCount >= 2, game: null,
+    canStart: readyCount >= 2,
+    settings: { roundSeconds: 60, roundsPerPlayer: 2 },
+    settingsEditable: true,
+    totalRounds: 4,
+    game: null,
   };
 }
 
@@ -153,6 +157,28 @@ test('hlavní obrazovky: lobby, čekárna, hra a výsledky', async () => {
   assert.ok(!elements.get('start-button').classList.contains('hidden'));
   assert.equal(elements.get('start-button').disabled, false);
 
+  assert.equal(elements.get('round-seconds-select').value, '60');
+  assert.equal(elements.get('round-seconds-select').disabled, false);
+  assert.equal(elements.get('rounds-per-player-select').value, '2');
+  assert.match(elements.get('settings-note').textContent, /celkem 4 kol/);
+
+  const settingsEvents = [];
+  socket.on('room:settings', (payload) => settingsEvents.push(payload));
+  elements.get('round-seconds-select').value = '90';
+  elements.get('rounds-per-player-select').value = '3';
+  elements.get('round-seconds-select').dispatch('change');
+  assert.deepEqual(settingsEvents, [{ roundSeconds: 90, roundsPerPlayer: 3 }]);
+
+  // Nezakladatel vidí hodnoty jen pro čtení a změnu neodešle.
+  socket.emit('room:joined', { playerId: 'p1', code: 'ABC123' });
+  socket.emit('room:state', waitingState(2));
+  assert.equal(elements.get('round-seconds-select').disabled, true);
+  assert.equal(elements.get('settings-badge').textContent, 'Jen zakladatel');
+  elements.get('round-seconds-select').value = '120';
+  elements.get('round-seconds-select').dispatch('change');
+  assert.equal(settingsEvents.length, 1);
+
+  socket.emit('room:joined', { playerId: 'p0', code: 'ABC123' });
   socket.emit('word:assign', { word: 'Kůň' });
   socket.emit('room:state', playingState());
   assert.ok(!elements.get('game-panel').classList.contains('hidden'));
